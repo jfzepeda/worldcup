@@ -1,0 +1,142 @@
+"""Inferencia: dado un set de fixtures pendientes, produce predicciones.
+
+Train/serve parity: las features se construyen con el MISMO código que en entrenamiento
+(`features.builder.build_features`) sobre la unión [historial completo, fixtures con goles
+NaN]. Eso garantiza que los features generados son point-in-time correctos.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import date
+
+import numpy as np
+import pandas as pd
+
+from ..features.builder import build_features
+from ..ingest.fixtures import load_pending_fixtures
+from ..ingest.results import load_results
+from ..logging_utils import get_logger
+from ..models.dixon_coles import (
+    DCParams,
+    FitConfig,
+    derived_markets,
+    fit,
+    result_probs,
+    score_matrix,
+    top_scorelines,
+)
+
+log = get_logger(__name__)
+
+
+@dataclass
+class MatchPrediction:
+    match_date: date
+    competition: str
+    stage: str
+    home_team: str
+    away_team: str
+    p_home_win: float
+    p_draw: float
+    p_away_win: float
+    lam_home: float
+    mu_away: float
+    expected_goals_total: float
+    btts: float
+    over_1_5: float
+    over_2_5: float
+    over_3_5: float
+    top1_scoreline: str
+    top1_prob: float
+    top5: list[tuple[int, int, float]]
+
+
+def _hosts_for_world_cup_2026() -> dict[str, set[str]]:
+    """USA, Canadá y México son anfitriones del Mundial 2026."""
+    return {
+        "FIFA World Cup": {"United States", "Canada", "Mexico"},
+    }
+
+
+def predict_fixtures(
+    fixtures: pd.DataFrame,
+    *,
+    config: FitConfig | None = None,
+    asof: pd.Timestamp | None = None,
+) -> list[MatchPrediction]:
+    """Entrena DC con todo lo disponible hasta `asof` y predice cada fixture."""
+    cfg = config or FitConfig(verbose=False)
+    results = load_results()
+    if asof is None:
+        asof = pd.Timestamp(fixtures["match_date"].min()) if len(fixtures) else pd.Timestamp.today()
+
+    # Unión para feature builder: histórico + fixtures con goles NaN
+    fx = fixtures.copy()
+    fx["match_id"] = [
+        f"FX_{i}_{r['home_team'][:3]}_{r['away_team'][:3]}"
+        for i, r in fx.iterrows()
+    ]
+    fx["home_goals"] = pd.NA
+    fx["away_goals"] = pd.NA
+    fx["venue_country"] = ""
+    if "stage" not in fx.columns:
+        fx["stage"] = "other"
+
+    combined = pd.concat([
+        results.assign(stage=results.get("stage", "other")),
+        fx[results.columns.intersection(fx.columns).tolist()
+           + [c for c in fx.columns if c not in results.columns]],
+    ], ignore_index=True)
+
+    feats = build_features(combined, host_overrides=_hosts_for_world_cup_2026())
+    train = feats[~feats["match_id"].isin(fx["match_id"])].dropna(
+        subset=["home_goals", "away_goals"])
+    test = feats[feats["match_id"].isin(fx["match_id"])]
+
+    log.info("predict_fixtures: train=%d fixtures=%d asof=%s",
+             len(train), len(test), asof.date())
+    params = fit(train, asof=asof, config=cfg)
+
+    out: list[MatchPrediction] = []
+    for r in test.itertuples(index=False):
+        lam, mu = params.lambda_mu([r.home_team], [r.away_team], [bool(r.neutral_venue)])
+        mat = score_matrix(lam[0], mu[0], params.rho)
+        probs = result_probs(mat)
+        derived = derived_markets(mat)
+        top = top_scorelines(mat, 5)
+        out.append(MatchPrediction(
+            match_date=r.match_date,
+            competition=r.competition,
+            stage=r.stage,
+            home_team=r.home_team,
+            away_team=r.away_team,
+            p_home_win=probs["home_win"],
+            p_draw=probs["draw"],
+            p_away_win=probs["away_win"],
+            lam_home=float(lam[0]),
+            mu_away=float(mu[0]),
+            expected_goals_total=float(lam[0] + mu[0]),
+            btts=derived["btts"],
+            over_1_5=derived["over_1_5"],
+            over_2_5=derived["over_2_5"],
+            over_3_5=derived["over_3_5"],
+            top1_scoreline=f"{top[0][0]}-{top[0][1]}",
+            top1_prob=top[0][2],
+            top5=top,
+        ))
+    return out
+
+
+def predictions_to_dataframe(preds: list[MatchPrediction]) -> pd.DataFrame:
+    return pd.DataFrame([{**asdict(p), "top5": str(p.top5)} for p in preds])
+
+
+def predict_pending_world_cup() -> pd.DataFrame:
+    """Camino feliz: usa `data/raw/fixtures_pending.csv` y produce predicciones."""
+    fx = load_pending_fixtures()
+    if fx.empty:
+        log.warning("no pending fixtures")
+        return pd.DataFrame()
+    preds = predict_fixtures(fx)
+    return predictions_to_dataframe(preds)

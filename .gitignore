@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+credentials.json
+.kaggle/
+
+# Data — never commit large raw or derived data
+data/raw/
+data/features/
+data/cache/
+data/predictions/
+*.parquet
+*.csv
+!tests/fixtures/*.csv
+
+# Editors
+.idea/
+.vscode/
+.DS_Store
+
+# uv
+uv.lock

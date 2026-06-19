@@ -1,0 +1,49 @@
+[project]
+name = "worldcup-ml"
+version = "0.1.0"
+description = "Modelo de predicción de marcadores para el Mundial 2026 (Dixon-Coles + capa ML)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "pyarrow>=16.0",
+    "lightgbm>=4.3",
+    "scikit-learn>=1.5",
+    "statsmodels>=0.14",
+    "optuna>=3.6",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "requests>=2.32",
+    "tabulate>=0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "ipykernel>=6.29",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/worldcup_ml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+
+[project.scripts]
+wcml = "worldcup_ml.cli:main"
