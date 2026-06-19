@@ -21,6 +21,13 @@ eval:
 predict:
 	$(PY) -m $(PKG).serve.cli $(if $(DATE),--date $(DATE),) $(if $(FIXTURES),--fixtures $(FIXTURES),)
 
+compare:
+	$(PY) -m $(PKG).serve.compare_cli --home "$(HOME_TEAM)" --away "$(AWAY_TEAM)" \
+		$(if $(NEUTRAL),--neutral $(NEUTRAL),) \
+		$(if $(HOST_HOME),--host-home $(HOST_HOME),) \
+		$(if $(HOST_AWAY),--host-away $(HOST_AWAY),) \
+		$(if $(STAGE),--stage $(STAGE),)
+
 test:
 	uv run pytest -ra
 

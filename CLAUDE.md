@@ -46,6 +46,21 @@ data/
 
 Una fila = un partido. Esquema canónico en `src/worldcup_ml/schema.py` (pydantic). Particionado en disco: `raw/results/year=YYYY.parquet`. Inmutable.
 
+## Modelos disponibles (los 3, todos point-in-time, sin leakage)
+
+| Modelo | Archivo | Idea | Cuándo usarlo |
+|---|---|---|---|
+| Dixon-Coles MLE | `models/dixon_coles.py` | Paramétrico clásico + τ + time-decay | Baseline robusto, rápido en serve |
+| ML→λ (LightGBM Poisson) | `models/ml_lambda.py` | Predice λ desde features (ELO, forma, contexto) | Captura no-linealidades, top feat: elo_diff |
+| Bayes MCMC (PyMC) | `models/bayes.py` | Jerárquico att/def + home_adv | Cuando importa cuantificar incertidumbre (CI sobre λ) |
+| Ensemble | `models/ensemble.py` | log-mean de λs DC + ML | Default recomendado para predicción puntual |
+
+Comparador: `make compare HOME_TEAM=Mexico AWAY_TEAM="South Korea" HOST_HOME=1`
+→ tabla 4 modelos + top-15 scorelines con corrección DC aplicada.
+
+Notebook narrativo: `uv run python notebooks/compare_models.py --home ... --away ...`
+→ genera heatmaps, top-10 con colores y posterior Bayes en `data/predictions/figures/`.
+
 ## Decisiones de modelado vigentes
 
 - **ELO calculado desde resultados** (no se descarga de fuente externa). Garantiza point-in-time correctness y evita un segundo conector frágil. Implementación: K-factor variable por importancia de competición (Mundial=60, Continental=50, Qualifier=40, Friendly=20), ajuste por margen de goles tipo "World Football Elo Ratings".
