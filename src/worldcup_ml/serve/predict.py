@@ -10,15 +10,14 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import date
 
-import numpy as np
 import pandas as pd
 
 from ..features.builder import build_features
+from ..features.wc2026_context import resolve_from_fixtures_table
 from ..ingest.fixtures import load_pending_fixtures
 from ..ingest.results import load_results
 from ..logging_utils import get_logger
 from ..models.dixon_coles import (
-    DCParams,
     FitConfig,
     derived_markets,
     fit,
@@ -26,6 +25,7 @@ from ..models.dixon_coles import (
     score_matrix,
     top_scorelines,
 )
+from .wc2026_adjust import AdjustCoefs, adjust_lambdas
 
 log = get_logger(__name__)
 
@@ -64,8 +64,15 @@ def predict_fixtures(
     *,
     config: FitConfig | None = None,
     asof: pd.Timestamp | None = None,
+    wc2026_adjust: bool = False,
+    wc2026_coefs: AdjustCoefs | None = None,
 ) -> list[MatchPrediction]:
-    """Entrena DC con todo lo disponible hasta `asof` y predice cada fixture."""
+    """Entrena DC con todo lo disponible hasta `asof` y predice cada fixture.
+
+    Si `wc2026_adjust=True`, aplica la capa post-hoc a los λ/μ de los fixtures
+    cuyo (home, away, match_date) aparezca en `wc2026_fixtures_context.csv`.
+    Fixtures fuera del Mundial quedan sin ajuste.
+    """
     cfg = config or FitConfig(verbose=False)
     results = load_results()
     if asof is None:
@@ -101,7 +108,18 @@ def predict_fixtures(
     out: list[MatchPrediction] = []
     for r in test.itertuples(index=False):
         lam, mu = params.lambda_mu([r.home_team], [r.away_team], [bool(r.neutral_venue)])
-        mat = score_matrix(lam[0], mu[0], params.rho)
+        lam_h, mu_a = float(lam[0]), float(mu[0])
+        if wc2026_adjust:
+            fctx = resolve_from_fixtures_table(r.home_team, r.away_team,
+                                                pd.Timestamp(r.match_date))
+            adj = adjust_lambdas(lam_h, mu_a, r.home_team, r.away_team,
+                                  fctx, wc2026_coefs)
+            if adj.applied:
+                log.info("wc2026 adjust %s vs %s: Δlogλ=(%.3f, %.3f) components=%s",
+                         r.home_team, r.away_team,
+                         adj.log_delta_home, adj.log_delta_away, adj.components)
+            lam_h, mu_a = adj.lam_home, adj.lam_away
+        mat = score_matrix(lam_h, mu_a, params.rho)
         probs = result_probs(mat)
         derived = derived_markets(mat)
         top = top_scorelines(mat, 5)
@@ -114,9 +132,9 @@ def predict_fixtures(
             p_home_win=probs["home_win"],
             p_draw=probs["draw"],
             p_away_win=probs["away_win"],
-            lam_home=float(lam[0]),
-            mu_away=float(mu[0]),
-            expected_goals_total=float(lam[0] + mu[0]),
+            lam_home=lam_h,
+            mu_away=mu_a,
+            expected_goals_total=lam_h + mu_a,
             btts=derived["btts"],
             over_1_5=derived["over_1_5"],
             over_2_5=derived["over_2_5"],
@@ -132,11 +150,11 @@ def predictions_to_dataframe(preds: list[MatchPrediction]) -> pd.DataFrame:
     return pd.DataFrame([{**asdict(p), "top5": str(p.top5)} for p in preds])
 
 
-def predict_pending_world_cup() -> pd.DataFrame:
+def predict_pending_world_cup(*, wc2026_adjust: bool = False) -> pd.DataFrame:
     """Camino feliz: usa `data/raw/fixtures_pending.csv` y produce predicciones."""
     fx = load_pending_fixtures()
     if fx.empty:
         log.warning("no pending fixtures")
         return pd.DataFrame()
-    preds = predict_fixtures(fx)
+    preds = predict_fixtures(fx, wc2026_adjust=wc2026_adjust)
     return predictions_to_dataframe(preds)

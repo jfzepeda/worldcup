@@ -41,6 +41,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=None, help="parquet de salida")
     p.add_argument("--full-grid", action="store_true",
                    help="imprime la matriz completa de marcadores y top-15 por fixture")
+    p.add_argument("--wc2026-adjust", action="store_true",
+                   help="aplica capa post-hoc para fixtures WC2026 cuyo (home,away,date) "
+                        "esté en wc2026_fixtures_context.csv")
     args = p.parse_args(argv)
 
     if args.fixtures:
@@ -57,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         print("no fixtures to predict")
         return 0
 
-    preds = predict_fixtures(fx)
+    preds = predict_fixtures(fx, wc2026_adjust=args.wc2026_adjust)
     df = predictions_to_dataframe(preds)
     out_path = args.out or (predictions_dir() / "predictions.parquet")
     df.to_parquet(out_path, index=False)
@@ -73,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         # para obtener rho (alternativa: persistir rho como parte del output).
         # Para mantenerlo simple usamos el rho por defecto típico de eloratings DC.
         import pickle as _pickle  # noqa: PLC0415
+
         from ..paths import features_dir as _features_dir  # noqa: PLC0415
         try:
             with open(_features_dir().parent / "models" / "dc.pkl", "rb") as fh:

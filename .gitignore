@@ -29,6 +29,7 @@ data/predictions/
 *.parquet
 *.csv
 !tests/fixtures/*.csv
+!data/reference/**/*.csv
 
 # Editors
 .idea/

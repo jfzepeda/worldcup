@@ -1,0 +1,105 @@
+match_date,home_team,away_team,venue_id,home_base_city,away_base_city,home_prev_match_date,away_prev_match_date
+2026-06-11,Mexico,South Africa,azteca,Mexico City,Mexico City,,
+2026-06-11,South Korea,Czech Republic,akron,Guadalajara,Guadalajara,,
+2026-06-12,Canada,Bosnia and Herzegovina,bmo,Toronto,Toronto,,
+2026-06-12,United States,Paraguay,sofi,Inglewood,Inglewood,,
+2026-06-13,Qatar,Switzerland,levis,Santa Clara,Santa Clara,,
+2026-06-13,Brazil,Morocco,metlife,East Rutherford,East Rutherford,,
+2026-06-13,Haiti,Scotland,gillette,Foxborough,Foxborough,,
+2026-06-13,Australia,Turkey,bc_place,Vancouver,Vancouver,,
+2026-06-14,Germany,Curacao,nrg,Houston,Houston,,
+2026-06-14,Ivory Coast,Ecuador,lincoln,Philadelphia,Philadelphia,,
+2026-06-14,Netherlands,Japan,att,Arlington,Arlington,,
+2026-06-14,Sweden,Tunisia,bbva,Monterrey,Monterrey,,
+2026-06-15,Belgium,Egypt,lumen,Seattle,Seattle,,
+2026-06-15,Iran,New Zealand,sofi,Inglewood,Inglewood,,
+2026-06-15,Spain,Cape Verde,mercedes_benz,Atlanta,Atlanta,,
+2026-06-15,Saudi Arabia,Uruguay,hard_rock,Miami Gardens,Miami Gardens,,
+2026-06-16,France,Senegal,metlife,East Rutherford,East Rutherford,,
+2026-06-16,Iraq,Norway,gillette,Foxborough,Foxborough,,
+2026-06-16,Argentina,Algeria,arrowhead,Kansas City,Kansas City,,
+2026-06-16,Austria,Jordan,levis,Santa Clara,Santa Clara,,
+2026-06-17,Portugal,DR Congo,nrg,Houston,Houston,,
+2026-06-17,Uzbekistan,Colombia,azteca,Mexico City,Mexico City,,
+2026-06-17,England,Croatia,att,Arlington,Arlington,,
+2026-06-17,Ghana,Panama,bmo,Toronto,Toronto,,
+2026-06-18,Czech Republic,South Africa,mercedes_benz,Atlanta,Atlanta,2026-06-11,2026-06-11
+2026-06-18,Mexico,South Korea,akron,Guadalajara,Guadalajara,2026-06-11,2026-06-11
+2026-06-18,Switzerland,Bosnia and Herzegovina,sofi,Inglewood,Inglewood,2026-06-13,2026-06-12
+2026-06-18,Canada,Qatar,bc_place,Vancouver,Vancouver,2026-06-12,2026-06-13
+2026-06-19,Scotland,Morocco,gillette,Foxborough,Foxborough,2026-06-13,2026-06-13
+2026-06-19,Brazil,Haiti,lincoln,Philadelphia,Philadelphia,2026-06-13,2026-06-13
+2026-06-19,United States,Australia,lumen,Seattle,Seattle,2026-06-12,2026-06-13
+2026-06-19,Turkey,Paraguay,levis,Santa Clara,Santa Clara,2026-06-13,2026-06-12
+2026-06-20,Germany,Ivory Coast,bmo,Toronto,Toronto,2026-06-14,2026-06-14
+2026-06-20,Ecuador,Curacao,arrowhead,Kansas City,Kansas City,2026-06-14,2026-06-14
+2026-06-20,Netherlands,Sweden,nrg,Houston,Houston,2026-06-14,2026-06-14
+2026-06-20,Tunisia,Japan,bbva,Monterrey,Monterrey,2026-06-14,2026-06-14
+2026-06-21,Belgium,Iran,sofi,Inglewood,Inglewood,2026-06-15,2026-06-15
+2026-06-21,New Zealand,Egypt,bc_place,Vancouver,Vancouver,2026-06-15,2026-06-15
+2026-06-21,Spain,Saudi Arabia,mercedes_benz,Atlanta,Atlanta,2026-06-15,2026-06-15
+2026-06-21,Uruguay,Cape Verde,hard_rock,Miami Gardens,Miami Gardens,2026-06-15,2026-06-15
+2026-06-22,France,Iraq,lincoln,Philadelphia,Philadelphia,2026-06-16,2026-06-16
+2026-06-22,Norway,Senegal,metlife,East Rutherford,East Rutherford,2026-06-16,2026-06-16
+2026-06-22,Argentina,Austria,att,Arlington,Arlington,2026-06-16,2026-06-16
+2026-06-22,Jordan,Algeria,levis,Santa Clara,Santa Clara,2026-06-16,2026-06-16
+2026-06-23,Portugal,Uzbekistan,nrg,Houston,Houston,2026-06-17,2026-06-17
+2026-06-23,Colombia,DR Congo,akron,Guadalajara,Guadalajara,2026-06-17,2026-06-17
+2026-06-23,England,Ghana,gillette,Foxborough,Foxborough,2026-06-17,2026-06-17
+2026-06-23,Panama,Croatia,bmo,Toronto,Toronto,2026-06-17,2026-06-17
+2026-06-24,Czech Republic,Mexico,azteca,Mexico City,Mexico City,2026-06-18,2026-06-18
+2026-06-24,South Africa,South Korea,bbva,Monterrey,Monterrey,2026-06-18,2026-06-18
+2026-06-24,Switzerland,Canada,bc_place,Vancouver,Vancouver,2026-06-18,2026-06-18
+2026-06-24,Bosnia and Herzegovina,Qatar,lumen,Seattle,Seattle,2026-06-18,2026-06-18
+2026-06-24,Scotland,Brazil,hard_rock,Miami Gardens,Miami Gardens,2026-06-19,2026-06-19
+2026-06-24,Morocco,Haiti,mercedes_benz,Atlanta,Atlanta,2026-06-19,2026-06-19
+2026-06-25,Turkey,United States,sofi,Inglewood,Inglewood,2026-06-19,2026-06-19
+2026-06-25,Paraguay,Australia,levis,Santa Clara,Santa Clara,2026-06-19,2026-06-19
+2026-06-25,Curacao,Ivory Coast,lincoln,Philadelphia,Philadelphia,2026-06-20,2026-06-20
+2026-06-25,Ecuador,Germany,metlife,East Rutherford,East Rutherford,2026-06-20,2026-06-20
+2026-06-25,Japan,Sweden,att,Arlington,Arlington,2026-06-20,2026-06-20
+2026-06-25,Tunisia,Netherlands,arrowhead,Kansas City,Kansas City,2026-06-20,2026-06-20
+2026-06-26,Egypt,Iran,lumen,Seattle,Seattle,2026-06-21,2026-06-21
+2026-06-26,New Zealand,Belgium,bc_place,Vancouver,Vancouver,2026-06-21,2026-06-21
+2026-06-26,Cape Verde,Saudi Arabia,nrg,Houston,Houston,2026-06-21,2026-06-21
+2026-06-26,Uruguay,Spain,akron,Guadalajara,Guadalajara,2026-06-21,2026-06-21
+2026-06-26,Norway,France,gillette,Foxborough,Foxborough,2026-06-22,2026-06-22
+2026-06-26,Senegal,Iraq,bmo,Toronto,Toronto,2026-06-22,2026-06-22
+2026-06-27,Algeria,Austria,arrowhead,Kansas City,Kansas City,2026-06-22,2026-06-22
+2026-06-27,Jordan,Argentina,att,Arlington,Arlington,2026-06-22,2026-06-22
+2026-06-27,Colombia,Portugal,hard_rock,Miami Gardens,Miami Gardens,2026-06-23,2026-06-23
+2026-06-27,DR Congo,Uzbekistan,mercedes_benz,Atlanta,Atlanta,2026-06-23,2026-06-23
+2026-06-27,Panama,England,metlife,East Rutherford,East Rutherford,2026-06-23,2026-06-23
+2026-06-27,Croatia,Ghana,lincoln,Philadelphia,Philadelphia,2026-06-23,2026-06-23
+2026-06-28,Runner-up Group A,Runner-up Group B,sofi,Inglewood,Inglewood,,
+2026-06-29,Winner Group E,3rd Group A/B/C/D/F,gillette,Foxborough,Foxborough,,
+2026-06-29,Winner Group C,Runner-up Group F,nrg,Houston,Houston,,
+2026-06-29,Winner Group F,Runner-up Group C,bbva,Monterrey,Monterrey,,
+2026-06-30,Winner Group I,3rd Group C/D/F/G/H,metlife,East Rutherford,East Rutherford,,
+2026-06-30,Winner Group A,3rd Group C/E/F/H/I,azteca,Mexico City,Mexico City,,
+2026-06-30,Runner-up Group E,Runner-up Group I,att,Arlington,Arlington,,
+2026-07-01,Winner Group L,3rd Group E/H/I/J/K,mercedes_benz,Atlanta,Atlanta,,
+2026-07-01,Winner Group G,3rd Group A/E/H/I/J,lumen,Seattle,Seattle,,
+2026-07-01,Winner Group D,3rd Group B/E/F/I/J,levis,Santa Clara,Santa Clara,,
+2026-07-02,Winner Group H,Runner-up Group J,sofi,Inglewood,Inglewood,,
+2026-07-02,Runner-up Group K,Runner-up Group L,bmo,Toronto,Toronto,,
+2026-07-02,Winner Group B,3rd Group E/F/G/I/J,bc_place,Vancouver,Vancouver,,
+2026-07-03,Runner-up Group D,Runner-up Group G,att,Arlington,Arlington,,
+2026-07-03,Winner Group J,Runner-up Group H,hard_rock,Miami Gardens,Miami Gardens,,
+2026-07-03,Winner Group K,3rd Group D/E/I/J/L,arrowhead,Kansas City,Kansas City,,
+2026-07-04,Winner R32 Match 73,Winner R32 Match 75,nrg,Houston,Houston,,
+2026-07-04,Winner R32 Match 74,Winner R32 Match 77,lincoln,Philadelphia,Philadelphia,,
+2026-07-05,Winner R32 Match 76,Winner R32 Match 78,metlife,East Rutherford,East Rutherford,,
+2026-07-05,Winner R32 Match 79,Winner R32 Match 80,azteca,Mexico City,Mexico City,,
+2026-07-06,Winner R32 Match 83,Winner R32 Match 84,att,Arlington,Arlington,,
+2026-07-06,Winner R32 Match 81,Winner R32 Match 82,lumen,Seattle,Seattle,,
+2026-07-07,Winner R32 Match 86,Winner R32 Match 88,mercedes_benz,Atlanta,Atlanta,,
+2026-07-07,Winner R32 Match 85,Winner R32 Match 87,bc_place,Vancouver,Vancouver,,
+2026-07-09,Winner R16 Match 89,Winner R16 Match 90,gillette,Foxborough,Foxborough,,
+2026-07-10,Winner R16 Match 93,Winner R16 Match 94,sofi,Inglewood,Inglewood,,
+2026-07-11,Winner R16 Match 91,Winner R16 Match 92,hard_rock,Miami Gardens,Miami Gardens,,
+2026-07-11,Winner R16 Match 95,Winner R16 Match 96,arrowhead,Kansas City,Kansas City,,
+2026-07-14,Winner QF Match 97,Winner QF Match 98,att,Arlington,Arlington,,
+2026-07-15,Winner QF Match 99,Winner QF Match 100,mercedes_benz,Atlanta,Atlanta,,
+2026-07-18,Loser SF Match 101,Loser SF Match 102,hard_rock,Miami Gardens,Miami Gardens,,
+2026-07-19,Winner SF Match 101,Winner SF Match 102,metlife,East Rutherford,East Rutherford,,

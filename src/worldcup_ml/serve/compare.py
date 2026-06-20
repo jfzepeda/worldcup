@@ -13,6 +13,11 @@ import numpy as np
 import pandas as pd
 
 from ..features.builder import build_features
+from ..features.wc2026_context import (
+    FixtureContext,
+    resolve_context,
+    resolve_from_fixtures_table,
+)
 from ..ingest.results import load_results
 from ..logging_utils import get_logger
 from ..models.bayes import BayesConfig, BayesPosterior, fit_bayes, predict_match_bayes
@@ -28,6 +33,7 @@ from ..models.dixon_coles import (
 from ..models.ensemble import blend_lambdas
 from ..models.ml_lambda import LambdaModel, fit_lambda_model, predict_match_lambdas
 from ..paths import features_dir
+from .wc2026_adjust import AdjustCoefs, adjust_lambdas
 
 log = get_logger(__name__)
 
@@ -188,6 +194,27 @@ def _build_fixture_row(
     })
 
 
+def _resolve_wc2026_ctx(
+    home: str,
+    away: str,
+    match_date: pd.Timestamp | None,
+    venue_id: str | None,
+) -> FixtureContext | None:
+    """Intenta resolver el contexto del fixture WC2026 — primero por tabla,
+    luego por venue_id si fue provisto. None si no se puede.
+    """
+    if match_date is not None:
+        ctx = resolve_from_fixtures_table(home, away, match_date)
+        if ctx is not None:
+            return ctx
+    if venue_id is not None:
+        return resolve_context(
+            match_date=match_date or pd.Timestamp.today(),
+            venue_id=venue_id,
+        )
+    return None
+
+
 def compare_match(
     ctx: ComparisonContext,
     *,
@@ -199,13 +226,37 @@ def compare_match(
     is_host_home: bool = False,
     is_host_away: bool = False,
     ensemble_alpha: float = 0.6,
+    wc2026_adjust: bool = False,
+    wc2026_match_date: pd.Timestamp | None = None,
+    wc2026_venue_id: str | None = None,
+    wc2026_coefs: AdjustCoefs | None = None,
 ) -> list[ModelPrediction]:
-    """Predice un partido con DC, ML→λ, Bayes y un ensemble; devuelve lista ordenada."""
+    """Predice un partido con DC, ML→λ, Bayes y un ensemble; devuelve lista ordenada.
+
+    Si `wc2026_adjust=True`, intenta resolver contexto de fixture (squad + venue +
+    viaje + descanso) y aplica un multiplicador en log-λ antes de la matriz.
+    Si no se puede resolver ningún componente, los λ quedan inalterados.
+    """
     rho = ctx.dc_params.rho
+
+    fixture_ctx = (
+        _resolve_wc2026_ctx(home, away, wc2026_match_date, wc2026_venue_id)
+        if wc2026_adjust else None
+    )
+
+    def _maybe_adjust(lam: float, mu: float) -> tuple[float, float]:
+        if not wc2026_adjust:
+            return lam, mu
+        r = adjust_lambdas(lam, mu, home, away, fixture_ctx, wc2026_coefs)
+        if r.applied:
+            log.info("wc2026 adjust %s vs %s: Δlogλ=(%.3f, %.3f) components=%s",
+                     home, away, r.log_delta_home, r.log_delta_away, r.components)
+        return r.lam_home, r.lam_away
 
     # --- DC ---
     lam_dc, mu_dc = ctx.dc_params.lambda_mu([home], [away], [neutral])
     lam_dc, mu_dc = float(lam_dc[0]), float(mu_dc[0])
+    lam_dc, mu_dc = _maybe_adjust(lam_dc, mu_dc)
     mat_dc = score_matrix(lam_dc, mu_dc, rho)
     dc_pred = _summarize("Dixon-Coles", mat_dc, lam_dc, mu_dc)
 
@@ -213,6 +264,7 @@ def compare_match(
     fx_row = _build_fixture_row(ctx.features, home, away, competition, stage,
                                  neutral, is_host_home, is_host_away, ctx.asof)
     lam_ml, mu_ml = predict_match_lambdas(ctx.ml_model, fx_row)
+    lam_ml, mu_ml = _maybe_adjust(lam_ml, mu_ml)
     mat_ml = score_matrix(lam_ml, mu_ml, rho)
     ml_pred = _summarize("ML→λ (LightGBM)", mat_ml, lam_ml, mu_ml)
 
@@ -220,16 +272,29 @@ def compare_match(
     try:
         bres = predict_match_bayes(ctx.bayes_post, home, away,
                                     neutral=neutral, rho=rho)
+        lam_b, mu_b = _maybe_adjust(bres["lam_mean"], bres["mu_mean"])
+        mat_b = score_matrix(lam_b, mu_b, rho) if wc2026_adjust else bres["matrix"]
+        # El ajuste es un escalar multiplicativo → escalamos también q05/q95
+        # para que el CI quede coherente con el lam_mean post-ajuste.
+        if wc2026_adjust and bres["lam_mean"] > 0 and bres["mu_mean"] > 0:
+            kh = lam_b / bres["lam_mean"]
+            ka = mu_b / bres["mu_mean"]
+            lam_ci = (bres["lam_q05"] * kh, bres["lam_q95"] * kh)
+            mu_ci = (bres["mu_q05"] * ka, bres["mu_q95"] * ka)
+        else:
+            lam_ci = (bres["lam_q05"], bres["lam_q95"])
+            mu_ci = (bres["mu_q05"], bres["mu_q95"])
         bayes_pred = _summarize(
-            "Bayes MCMC", bres["matrix"], bres["lam_mean"], bres["mu_mean"],
-            lam_ci=(bres["lam_q05"], bres["lam_q95"]),
-            mu_ci=(bres["mu_q05"], bres["mu_q95"]),
+            "Bayes MCMC", mat_b, lam_b, mu_b,
+            lam_ci=lam_ci, mu_ci=mu_ci,
         )
     except KeyError as e:
         log.warning("bayes skip: %s", e)
         bayes_pred = None
 
     # --- Ensemble: blend λ (DC + ML), corrección DC ---
+    # NB: los λ_dc/λ_ml de aquí ya vienen ajustados, así que el blend opera
+    # sobre los λ post-ajuste (correcto: el ajuste viaja por igual).
     lam_ens = blend_lambdas(lam_dc, lam_ml, alpha=ensemble_alpha)
     mu_ens = blend_lambdas(mu_dc, mu_ml, alpha=ensemble_alpha)
     mat_ens = score_matrix(lam_ens, mu_ens, rho)

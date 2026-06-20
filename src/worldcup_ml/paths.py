@@ -40,3 +40,9 @@ def predictions_dir() -> Path:
     p = data_dir() / "predictions"
     p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def reference_dir() -> Path:
+    p = data_dir() / "reference"
+    p.mkdir(parents=True, exist_ok=True)
+    return p

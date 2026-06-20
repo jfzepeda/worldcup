@@ -179,6 +179,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bayes-draws", type=int, default=600)
     p.add_argument("--bayes-tune", type=int, default=600)
     p.add_argument("--ensemble-alpha", type=float, default=0.6)
+    p.add_argument("--wc2026-adjust", action="store_true",
+                   help="Aplica capa post-hoc (squad + altitud + viaje + descanso) "
+                        "sobre los λ de cada modelo. Solo válido para fixtures WC2026.")
+    p.add_argument("--wc2026-venue", default=None,
+                   help="venue_id (ver data/reference/wc2026/wc2026_venues.csv). "
+                        "Si no se pasa, se busca el fixture por fecha+equipos.")
+    p.add_argument("--wc2026-match-date", default=None,
+                   help="ISO date YYYY-MM-DD del fixture WC2026.")
     args = p.parse_args(argv)
 
     abbr_h = args.abbr_home or args.home[:3].upper()
@@ -188,12 +196,16 @@ def main(argv: list[str] | None = None) -> int:
     ctx = build_comparison_context(
         bayes_cfg=BayesConfig(draws=args.bayes_draws, tune=args.bayes_tune, chains=2),
     )
+    wc_md = pd.Timestamp(args.wc2026_match_date) if args.wc2026_match_date else None
     preds = compare_match(
         ctx, home=args.home, away=args.away,
         competition=args.competition, stage=args.stage,
         neutral=bool(args.neutral),
         is_host_home=bool(args.host_home), is_host_away=bool(args.host_away),
         ensemble_alpha=args.ensemble_alpha,
+        wc2026_adjust=args.wc2026_adjust,
+        wc2026_match_date=wc_md,
+        wc2026_venue_id=args.wc2026_venue,
     )
 
     summary = comparison_summary(preds, abbr_h, abbr_a)

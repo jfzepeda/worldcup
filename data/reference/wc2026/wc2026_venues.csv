@@ -1,0 +1,17 @@
+venue_id,city,country,stadium,lat,lon,altitude_m
+azteca,Mexico City,Mexico,Estadio Azteca,19.3029,-99.1503,2240
+akron,Guadalajara,Mexico,Estadio Akron,20.6817,-103.4625,1566
+bbva,Monterrey,Mexico,Estadio BBVA,25.6692,-100.2447,540
+mercedes_benz,Atlanta,United States,Mercedes-Benz Stadium,33.7553,-84.4006,320
+gillette,Foxborough,United States,Gillette Stadium,42.0909,-71.2643,35
+att,Arlington,United States,AT&T Stadium,32.7473,-97.0945,155
+nrg,Houston,United States,NRG Stadium,29.6847,-95.4107,13
+arrowhead,Kansas City,United States,Arrowhead Stadium,39.0489,-94.4839,270
+sofi,Inglewood,United States,SoFi Stadium,33.9534,-118.3387,30
+hard_rock,Miami Gardens,United States,Hard Rock Stadium,25.9580,-80.2389,2
+metlife,East Rutherford,United States,MetLife Stadium,40.8136,-74.0744,8
+lincoln,Philadelphia,United States,Lincoln Financial Field,39.9008,-75.1675,12
+levis,Santa Clara,United States,Levi's Stadium,37.4032,-121.9697,10
+lumen,Seattle,United States,Lumen Field,47.5952,-122.3316,50
+bmo,Toronto,Canada,BMO Field,43.6332,-79.4185,80
+bc_place,Vancouver,Canada,BC Place,49.2767,-123.1118,5

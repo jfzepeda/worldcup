@@ -61,6 +61,30 @@ Comparador: `make compare HOME_TEAM=Mexico AWAY_TEAM="South Korea" HOST_HOME=1`
 Notebook narrativo: `uv run python notebooks/compare_models.py --home ... --away ...`
 → genera heatmaps, top-10 con colores y posterior Bayes en `data/predictions/figures/`.
 
+## Capa de ajuste WC2026 (post-hoc, opcional)
+
+Los CLIs (`make compare`, `make predict`) aceptan `--wc2026-adjust` y aplican
+`λ' = λ · exp(Σ wᵢ · zᵢ)` antes de la corrección DC sobre los λ de los 3 modelos
+y del ensemble. Solo destinado a fixtures del Mundial 2026.
+
+Features que entran:
+- Squad differential (z-scoreado sobre el snapshot): market value, % top-5, caps
+- Contexto físico: altitud (centrada en 1000 m), viaje home vs away (haversine)
+- Descanso relativo (home − away) en días
+- Coefs `altitude_per_1000m` y `rest_days` calibrados vía Poisson GLM sobre n=256 partidos (snapshots ELO point-in-time + rest days desde raw history); resto sigue priors de literatura.
+
+Tablas de referencia (versionadas) en `data/reference/wc2026/`:
+- `wc2026_venues.csv` — 16 sedes con lat/lon/altitud
+- `wc2026_squad_snapshot.csv` — métricas de squad junio 2026 (Transfermarkt-style)
+- `wc2026_fixtures_context.csv` — venue + bases + fechas previas por fixture
+
+**No es feature de entrenamiento.** El feature store y los tests de leakage
+no la tocan; viaja solo por `serve/`. Si un equipo no está en el snapshot o el
+fixture no resuelve, los componentes correspondientes se omiten en silencio.
+
+Implementación: `serve/wc2026_adjust.py` + `features/wc2026_context.py`.
+Tests: `tests/test_wc2026_adjust.py` (5 casos).
+
 ## Decisiones de modelado vigentes
 
 - **ELO calculado desde resultados** (no se descarga de fuente externa). Garantiza point-in-time correctness y evita un segundo conector frágil. Implementación: K-factor variable por importancia de competición (Mundial=60, Continental=50, Qualifier=40, Friendly=20), ajuste por margen de goles tipo "World Football Elo Ratings".
