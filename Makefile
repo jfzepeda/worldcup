@@ -1,4 +1,4 @@
-.PHONY: setup ingest features train eval predict test lint clean all
+.PHONY: setup ingest features train eval predict test lint clean all ui
 
 PY := uv run python
 PKG := worldcup_ml
@@ -27,6 +27,9 @@ compare:
 		$(if $(HOST_HOME),--host-home $(HOST_HOME),) \
 		$(if $(HOST_AWAY),--host-away $(HOST_AWAY),) \
 		$(if $(STAGE),--stage $(STAGE),)
+
+ui:
+	uv run streamlit run app/streamlit_app.py
 
 test:
 	uv run pytest -ra

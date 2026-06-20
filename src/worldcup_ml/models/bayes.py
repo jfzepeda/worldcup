@@ -30,7 +30,9 @@ y se promedia sobre draws → posterior predictive distribution sobre marcadores
 
 from __future__ import annotations
 
+import pickle
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -153,6 +155,27 @@ def fit_bayes(
         home_adv_samples=home_adv_s,
         diagnostics=diag,
     )
+
+
+def bayes_or_load(
+    path: Path,
+    features: pd.DataFrame,
+    *,
+    asof: pd.Timestamp | None = None,
+    config: BayesConfig | None = None,
+) -> BayesPosterior:
+    """Carga el posterior Bayes desde `path` si existe, sino lo ajusta y persiste."""
+    path = Path(path)
+    if path.exists():
+        log.info("loading cached bayes posterior from %s", path)
+        with open(path, "rb") as fh:
+            return pickle.load(fh)
+    posterior = fit_bayes(features, asof=asof, config=config)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "wb") as fh:
+        pickle.dump(posterior, fh)
+    log.info("wrote bayes posterior to %s", path)
+    return posterior
 
 
 def predict_match_bayes(
