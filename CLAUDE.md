@@ -103,18 +103,25 @@ Tests: `tests/test_wc2026_adjust.py` (5 casos).
 
 ## Resultados (snapshot)
 
-Walk-forward 2 folds, half-life 365d, lookback 10 años, min-team-matches 20:
+Walk-forward 4 folds (2018, 2020, 2022, 2024), multi-modelo con stages
+corregidos, ml_lambda Optuna-tuned, calibración por temperature scaling:
 
-| fold | cutoff     | n_eval | RPS    | Brier  | ECE_home | ECE_away |
-|------|------------|--------|--------|--------|----------|----------|
-| 0    | 2022-01-01 | 970    | 0.1915 | 0.5586 | 0.072    | 0.049    |
-| 1    | 2024-01-01 | 1229   | 0.1755 | 0.5331 | 0.032    | 0.041    |
-| mean |            |        | **0.184** | 0.546  |          |          |
+| Config | RPS_ens | Brier | log_loss | n_eval |
+|---|---|---|---|---|
+| baseline (no stages, no cal, no Optuna) | 0.1814 | 0.5460 | 0.9230 | 3475 |
+| + stage_overrides + cal (τ=1.08) | 0.1778 | 0.5324 | 0.9073 | 1739 |
+| **+ Optuna ML + α=0.4 (recipe final)** | **0.1772** | **0.5309** | **0.9027** | 1739 |
+
+**Mejora total A→F: -2.3% RPS, -2.8% Brier, -2.2% log_loss.**
+
+Calibración persistida en `data/models/calibration.json` (τ ens=1.076, ml=1.096, dc=1.223).
+Per-stage τ disponible vía `--per-stage-calibrate` (group=1.14, knockout=1.07, friendly=1.25).
 
 Referencias:
-- RPS uniforme (1/3,1/3,1/3) ≈ 0.222 → modelo +17% sobre aleatorio
+- RPS uniforme (1/3,1/3,1/3) ≈ 0.222 → modelo +20% sobre aleatorio
 - Mercado típico en internacionales ~ 0.18–0.20 (estimación)
-- **Sin benchmark de mercado real cargado.** Hace falta CSV de odds de cierre.
+- **Benchmark de mercado**: `scripts/import_odds.py` acepta CSV manual con
+  columnas `match_date,home_team,away_team,odds_home,odds_draw,odds_away`.
 
 Feature importance (LightGBM ml_lambda, top 5 por gain):
 1. `elo_diff_signed` — dominante
@@ -123,12 +130,47 @@ Feature importance (LightGBM ml_lambda, top 5 por gain):
 4. `is_home`
 5. `matches_opp_seen`
 
+## Cómo correr el flujo completo
+
+```
+make ingest                                            # martj42 results.csv
+uv run python scripts/tune_ml_lambda.py --trials 30   # Optuna ML→λ (~8 min)
+uv run python scripts/tune_dc.py --trials 25          # Optuna DC (~5 min)
+uv run python scripts/fit_calibration.py --asof 2024-01-01  # τ por modelo
+uv run python -m worldcup_ml.eval.cli --calibrate --alpha-grid 0.3,0.4,0.5
+uv run python -m worldcup_ml.serve.compare_cli \
+    --home Argentina --away France --neutral 1 --wc2026-adjust
+```
+
+Opcionales (requieren data adicional manual):
+- `scripts/import_odds.py odds.csv` — sube cierres del mercado para benchmark RPS
+- `scripts/import_statsbomb.py` — requiere `pip install statsbombpy`; cubre solo torneos finales
+
+Monte Carlo del Mundial 2026 — fase de grupos + bracket KO completo:
+```
+uv run python scripts/simulate_wc2026.py --sims 10000 --asof 2026-06-11
+uv run python scripts/simulate_wc2026.py --sims 5000 --no-ko  # solo grupos
+```
+Produce por equipo/grupo: P(avanza), P(top-2), P(1°), E[pts/gf/ga],
+P(R16/QF/SF/Final/Campeón). Deriva los 12 grupos automáticamente desde
+co-ocurrencia de partidos. Resuelve placeholders del bracket KO ("Winner Group A",
+"3rd Group A/B/C/D/F", "Winner R32 Match 73", etc.) regex-matching contra
+standings simulados + best-3rds rankeados + ganadores de rondas previas.
+
+Snapshot 300 sims asof=2026-06-11: Argentina 13.7% título, England 9.7%, Spain 7.3%,
+France 6.7%, Portugal 6.3%, Germany/Brazil/Morocco ~6%.
+
 ## Roadmap
 
 - [x] Alcance A — DC baseline + walk-forward + inferencia para fixtures pendientes
 - [x] Skeleton Alcance B — capa ML→λ entrenable + ensemble
-- [ ] Cargar odds de cierre y completar benchmark de mercado
+- [x] Tuning Optuna sobre ml_lambda (`scripts/tune_ml_lambda.py`)
+- [x] Tuning Optuna sobre DC (`scripts/tune_dc.py`)
+- [x] Calibración temperature scaling global + per-stage (`eval/calibration.py`)
+- [x] Etiquetado correcto de stage para Mundiales/Continentales 2010-2024
+- [x] Multi-modelo walk-forward (DC + ML + Ensemble + Bayes point-est)
+- [x] Importance weighting opcional por tier de competición
+- [x] Persistencia τ + load desde serve
+- [ ] Cargar odds de cierre y completar benchmark de mercado (interfaz lista: `scripts/import_odds.py`)
+- [ ] Integrar StatsBomb xG (interfaz lista: `scripts/import_statsbomb.py`)
 - [ ] Gradiente analítico para DC (acelerar fit 50–100×)
-- [ ] Tuning Optuna sobre ml_lambda
-- [ ] Calibración isotónica sobre probs finales
-- [ ] Etiquetado correcto de stage (group vs ko_*) cuando se conozca el bracket

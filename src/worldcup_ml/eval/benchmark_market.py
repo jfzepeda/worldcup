@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from ..logging_utils import get_logger
-from .metrics import deoverround_3way, encode_result, rps
+from .metrics import deoverround_3way, rps
 
 log = get_logger(__name__)
 

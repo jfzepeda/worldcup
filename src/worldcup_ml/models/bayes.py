@@ -157,25 +157,39 @@ def fit_bayes(
     )
 
 
-def bayes_or_load(
-    path: Path,
-    features: pd.DataFrame,
-    *,
-    asof: pd.Timestamp | None = None,
-    config: BayesConfig | None = None,
-) -> BayesPosterior:
-    """Carga el posterior Bayes desde `path` si existe, sino lo ajusta y persiste."""
-    path = Path(path)
-    if path.exists():
-        log.info("loading cached bayes posterior from %s", path)
-        with open(path, "rb") as fh:
-            return pickle.load(fh)
-    posterior = fit_bayes(features, asof=asof, config=config)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "wb") as fh:
-        pickle.dump(posterior, fh)
-    log.info("wrote bayes posterior to %s", path)
-    return posterior
+def predict_lambdas_bayes_batch(
+    posterior: BayesPosterior,
+    home_teams: list[str],
+    away_teams: list[str],
+    neutral: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Batched point estimates (posterior mean) de (λ, μ) para n partidos.
+
+    Mucho más rápido que `predict_match_bayes` para evaluación walk-forward; pierde
+    los CIs (los queremos en inferencia, no en eval de loss medio).
+
+    Equipos no vistos en el universo Bayes → ataque/defensa = 0.0 (fallback honesto).
+    """
+    att_mean = posterior.attack_samples.mean(axis=1)
+    def_mean = posterior.defense_samples.mean(axis=1)
+    h_adv_mean = float(posterior.home_adv_samples.mean())
+
+    n = len(home_teams)
+    att_h = np.zeros(n)
+    def_h = np.zeros(n)
+    att_a = np.zeros(n)
+    def_a = np.zeros(n)
+    for i, (h, a) in enumerate(zip(home_teams, away_teams, strict=True)):
+        ih = posterior.team_index.get(h, None)
+        ia = posterior.team_index.get(a, None)
+        att_h[i] = att_mean[ih] if ih is not None else 0.0
+        def_h[i] = def_mean[ih] if ih is not None else 0.0
+        att_a[i] = att_mean[ia] if ia is not None else 0.0
+        def_a[i] = def_mean[ia] if ia is not None else 0.0
+    lm = (~np.asarray(neutral, dtype=bool)).astype(float)
+    lam = np.exp(att_h - def_a + h_adv_mean * lm)
+    mu = np.exp(att_a - def_h)
+    return lam, mu
 
 
 def predict_match_bayes(

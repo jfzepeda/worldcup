@@ -1,0 +1,136 @@
+competition_substring,date_start,date_end,stage,note
+FIFA World Cup,2010-06-11,2010-06-25,group,WC 2010 South Africa
+FIFA World Cup,2010-06-26,2010-06-29,ko_r16,
+FIFA World Cup,2010-07-02,2010-07-03,ko_qf,
+FIFA World Cup,2010-07-06,2010-07-07,ko_sf,
+FIFA World Cup,2010-07-10,2010-07-10,ko_3rd,
+FIFA World Cup,2010-07-11,2010-07-11,ko_final,
+FIFA World Cup,2014-06-12,2014-06-26,group,WC 2014 Brazil
+FIFA World Cup,2014-06-28,2014-07-01,ko_r16,
+FIFA World Cup,2014-07-04,2014-07-05,ko_qf,
+FIFA World Cup,2014-07-08,2014-07-09,ko_sf,
+FIFA World Cup,2014-07-12,2014-07-12,ko_3rd,
+FIFA World Cup,2014-07-13,2014-07-13,ko_final,
+FIFA World Cup,2018-06-14,2018-06-28,group,WC 2018 Russia
+FIFA World Cup,2018-06-30,2018-07-03,ko_r16,
+FIFA World Cup,2018-07-06,2018-07-07,ko_qf,
+FIFA World Cup,2018-07-10,2018-07-11,ko_sf,
+FIFA World Cup,2018-07-14,2018-07-14,ko_3rd,
+FIFA World Cup,2018-07-15,2018-07-15,ko_final,
+FIFA World Cup,2022-11-20,2022-12-02,group,WC 2022 Qatar
+FIFA World Cup,2022-12-03,2022-12-06,ko_r16,
+FIFA World Cup,2022-12-09,2022-12-10,ko_qf,
+FIFA World Cup,2022-12-13,2022-12-14,ko_sf,
+FIFA World Cup,2022-12-17,2022-12-17,ko_3rd,
+FIFA World Cup,2022-12-18,2022-12-18,ko_final,
+UEFA Euro,2012-06-08,2012-06-19,group,Euro 2012 Poland-Ukraine
+UEFA Euro,2012-06-21,2012-06-24,ko_qf,
+UEFA Euro,2012-06-27,2012-06-28,ko_sf,
+UEFA Euro,2012-07-01,2012-07-01,ko_final,
+UEFA Euro,2016-06-10,2016-06-22,group,Euro 2016 France
+UEFA Euro,2016-06-25,2016-06-27,ko_r16,
+UEFA Euro,2016-06-30,2016-07-03,ko_qf,
+UEFA Euro,2016-07-06,2016-07-07,ko_sf,
+UEFA Euro,2016-07-10,2016-07-10,ko_final,
+UEFA Euro,2021-06-11,2021-06-23,group,Euro 2020 played 2021
+UEFA Euro,2021-06-26,2021-06-29,ko_r16,
+UEFA Euro,2021-07-02,2021-07-03,ko_qf,
+UEFA Euro,2021-07-06,2021-07-07,ko_sf,
+UEFA Euro,2021-07-11,2021-07-11,ko_final,
+UEFA Euro,2024-06-14,2024-06-26,group,Euro 2024 Germany
+UEFA Euro,2024-06-29,2024-07-02,ko_r16,
+UEFA Euro,2024-07-05,2024-07-06,ko_qf,
+UEFA Euro,2024-07-09,2024-07-10,ko_sf,
+UEFA Euro,2024-07-14,2024-07-14,ko_final,
+Copa América,2011-07-01,2011-07-13,group,Copa América 2011 Argentina
+Copa América,2011-07-16,2011-07-17,ko_qf,
+Copa América,2011-07-19,2011-07-20,ko_sf,
+Copa América,2011-07-23,2011-07-23,ko_3rd,
+Copa América,2011-07-24,2011-07-24,ko_final,
+Copa América,2015-06-11,2015-06-21,group,Copa América 2015 Chile
+Copa América,2015-06-24,2015-06-27,ko_qf,
+Copa América,2015-06-29,2015-06-30,ko_sf,
+Copa América,2015-07-03,2015-07-03,ko_3rd,
+Copa América,2015-07-04,2015-07-04,ko_final,
+Copa América,2016-06-03,2016-06-19,group,Copa América Centenario USA
+Copa América,2016-06-16,2016-06-18,ko_qf,
+Copa América,2016-06-21,2016-06-22,ko_sf,
+Copa América,2016-06-25,2016-06-25,ko_3rd,
+Copa América,2016-06-26,2016-06-26,ko_final,
+Copa América,2019-06-14,2019-06-24,group,Copa América 2019 Brazil
+Copa América,2019-06-27,2019-06-29,ko_qf,
+Copa América,2019-07-02,2019-07-03,ko_sf,
+Copa América,2019-07-06,2019-07-06,ko_3rd,
+Copa América,2019-07-07,2019-07-07,ko_final,
+Copa América,2021-06-13,2021-06-28,group,Copa América 2021 Brazil
+Copa América,2021-07-02,2021-07-03,ko_qf,
+Copa América,2021-07-05,2021-07-06,ko_sf,
+Copa América,2021-07-09,2021-07-09,ko_3rd,
+Copa América,2021-07-10,2021-07-10,ko_final,
+Copa América,2024-06-20,2024-07-02,group,Copa América 2024 USA
+Copa América,2024-07-04,2024-07-06,ko_qf,
+Copa América,2024-07-09,2024-07-10,ko_sf,
+Copa América,2024-07-14,2024-07-14,ko_final,
+African Cup of Nations,2010-01-10,2010-01-23,group,AFCON 2010 Angola
+African Cup of Nations,2010-01-24,2010-01-25,ko_qf,
+African Cup of Nations,2010-01-28,2010-01-28,ko_sf,
+African Cup of Nations,2010-01-30,2010-01-30,ko_3rd,
+African Cup of Nations,2010-01-31,2010-01-31,ko_final,
+African Cup of Nations,2012-01-21,2012-02-01,group,AFCON 2012 Equatorial Guinea-Gabon
+African Cup of Nations,2012-02-04,2012-02-05,ko_qf,
+African Cup of Nations,2012-02-08,2012-02-08,ko_sf,
+African Cup of Nations,2012-02-11,2012-02-11,ko_3rd,
+African Cup of Nations,2012-02-12,2012-02-12,ko_final,
+African Cup of Nations,2013-01-19,2013-01-30,group,AFCON 2013 South Africa
+African Cup of Nations,2013-02-02,2013-02-03,ko_qf,
+African Cup of Nations,2013-02-06,2013-02-06,ko_sf,
+African Cup of Nations,2013-02-09,2013-02-09,ko_3rd,
+African Cup of Nations,2013-02-10,2013-02-10,ko_final,
+African Cup of Nations,2015-01-17,2015-01-31,group,AFCON 2015 Equatorial Guinea
+African Cup of Nations,2015-01-31,2015-02-01,ko_qf,
+African Cup of Nations,2015-02-04,2015-02-05,ko_sf,
+African Cup of Nations,2015-02-07,2015-02-07,ko_3rd,
+African Cup of Nations,2015-02-08,2015-02-08,ko_final,
+African Cup of Nations,2017-01-14,2017-01-25,group,AFCON 2017 Gabon
+African Cup of Nations,2017-01-28,2017-01-29,ko_qf,
+African Cup of Nations,2017-02-01,2017-02-02,ko_sf,
+African Cup of Nations,2017-02-04,2017-02-04,ko_3rd,
+African Cup of Nations,2017-02-05,2017-02-05,ko_final,
+African Cup of Nations,2019-06-21,2019-07-02,group,AFCON 2019 Egypt
+African Cup of Nations,2019-07-05,2019-07-08,ko_r16,
+African Cup of Nations,2019-07-10,2019-07-11,ko_qf,
+African Cup of Nations,2019-07-14,2019-07-14,ko_sf,
+African Cup of Nations,2019-07-17,2019-07-17,ko_3rd,
+African Cup of Nations,2019-07-19,2019-07-19,ko_final,
+African Cup of Nations,2022-01-09,2022-01-20,group,AFCON 2021 Cameroon played 2022
+African Cup of Nations,2022-01-23,2022-01-26,ko_r16,
+African Cup of Nations,2022-01-29,2022-01-30,ko_qf,
+African Cup of Nations,2022-02-02,2022-02-03,ko_sf,
+African Cup of Nations,2022-02-05,2022-02-05,ko_3rd,
+African Cup of Nations,2022-02-06,2022-02-06,ko_final,
+African Cup of Nations,2024-01-13,2024-01-24,group,AFCON 2023 Ivory Coast played 2024
+African Cup of Nations,2024-01-27,2024-01-30,ko_r16,
+African Cup of Nations,2024-02-02,2024-02-03,ko_qf,
+African Cup of Nations,2024-02-07,2024-02-07,ko_sf,
+African Cup of Nations,2024-02-10,2024-02-10,ko_3rd,
+African Cup of Nations,2024-02-11,2024-02-11,ko_final,
+AFC Asian Cup,2011-01-07,2011-01-18,group,Asian Cup 2011 Qatar
+AFC Asian Cup,2011-01-21,2011-01-22,ko_qf,
+AFC Asian Cup,2011-01-25,2011-01-25,ko_sf,
+AFC Asian Cup,2011-01-28,2011-01-28,ko_3rd,
+AFC Asian Cup,2011-01-29,2011-01-29,ko_final,
+AFC Asian Cup,2015-01-09,2015-01-20,group,Asian Cup 2015 Australia
+AFC Asian Cup,2015-01-22,2015-01-23,ko_qf,
+AFC Asian Cup,2015-01-26,2015-01-27,ko_sf,
+AFC Asian Cup,2015-01-30,2015-01-30,ko_3rd,
+AFC Asian Cup,2015-01-31,2015-01-31,ko_final,
+AFC Asian Cup,2019-01-05,2019-01-17,group,Asian Cup 2019 UAE
+AFC Asian Cup,2019-01-20,2019-01-22,ko_r16,
+AFC Asian Cup,2019-01-24,2019-01-25,ko_qf,
+AFC Asian Cup,2019-01-28,2019-01-29,ko_sf,
+AFC Asian Cup,2019-02-01,2019-02-01,ko_final,
+AFC Asian Cup,2024-01-12,2024-01-25,group,Asian Cup 2023 Qatar played 2024
+AFC Asian Cup,2024-01-28,2024-01-31,ko_r16,
+AFC Asian Cup,2024-02-02,2024-02-03,ko_qf,
+AFC Asian Cup,2024-02-06,2024-02-07,ko_sf,
+AFC Asian Cup,2024-02-10,2024-02-10,ko_final,

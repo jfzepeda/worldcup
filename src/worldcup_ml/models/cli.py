@@ -5,8 +5,6 @@ from __future__ import annotations
 import argparse
 import pickle
 
-import pandas as pd
-
 from ..features.builder import build_features
 from ..ingest.results import load_results
 from ..paths import features_dir

@@ -28,8 +28,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host-away", type=int, default=0)
     p.add_argument("--bayes-draws", type=int, default=600)
     p.add_argument("--bayes-tune", type=int, default=600)
-    p.add_argument("--ensemble-alpha", type=float, default=0.6)
+    p.add_argument("--ensemble-alpha", type=float, default=0.5,
+                   help="peso DC en ensemble log-mean (0.5 ganador en WF)")
     p.add_argument("--top-k", type=int, default=15)
+    p.add_argument("--no-calibrate", action="store_true",
+                   help="omite temperature scaling persistido en data/models/calibration.json")
     p.add_argument("--wc2026-adjust", action="store_true",
                    help="Aplica capa post-hoc (squad + altitud + viaje + descanso).")
     p.add_argument("--wc2026-venue", default=None,
@@ -57,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         wc2026_adjust=args.wc2026_adjust,
         wc2026_match_date=wc_md,
         wc2026_venue_id=args.wc2026_venue,
+        calibrate=not args.no_calibrate,
     )
 
     df = comparison_summary(preds, abbr_h, abbr_a)

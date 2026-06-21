@@ -146,11 +146,20 @@ def ingest_results(*, force: bool = False, ttl: int = DEFAULT_TTL_SECONDS) -> In
     return IngestReport(rows=len(df), out_path=out, from_cache=from_cache)
 
 
-def load_results() -> pd.DataFrame:
-    """Carga el Parquet ya ingestado. Lanza si no existe."""
+def load_results(*, apply_stage_overrides: bool = True) -> pd.DataFrame:
+    """Carga el Parquet ya ingestado. Lanza si no existe.
+
+    Por defecto aplica overrides curados de `stage` desde
+    `data/reference/tournaments/stage_windows.csv` (Mundiales, Euros, Copa América,
+    AFCON, Asian Cup). Pasa `apply_stage_overrides=False` para obtener stages crudos.
+    """
     p = raw_dir() / "results.parquet"
     if not p.exists():
         raise FileNotFoundError(f"{p} not found — run `make ingest` first")
     df = pd.read_parquet(p)
     df["match_date"] = pd.to_datetime(df["match_date"]).dt.date
+    if apply_stage_overrides:
+        # Importación tardía para evitar ciclo features → ingest → features.
+        from ..features.stage_override import apply_stage_overrides as _apply
+        df = _apply(df)
     return df

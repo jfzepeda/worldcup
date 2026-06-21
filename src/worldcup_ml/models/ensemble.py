@@ -20,10 +20,10 @@ import numpy as np
 
 @dataclass
 class EnsembleConfig:
-    alpha_dc: float = 0.6
+    alpha_dc: float = 0.5
 
 
-def blend_lambdas(lam_dc: float, lam_ml: float, alpha: float = 0.6) -> float:
+def blend_lambdas(lam_dc: float, lam_ml: float, alpha: float = 0.5) -> float:
     """Media ponderada en log-scale."""
     lam_dc = max(lam_dc, 1e-6)
     lam_ml = max(lam_ml, 1e-6)
@@ -31,7 +31,7 @@ def blend_lambdas(lam_dc: float, lam_ml: float, alpha: float = 0.6) -> float:
 
 
 def blend_lambda_vectors(
-    lam_dc: np.ndarray, lam_ml: np.ndarray, alpha: float = 0.6,
+    lam_dc: np.ndarray, lam_ml: np.ndarray, alpha: float = 0.5,
 ) -> np.ndarray:
     lam_dc = np.maximum(lam_dc, 1e-6)
     lam_ml = np.maximum(lam_ml, 1e-6)

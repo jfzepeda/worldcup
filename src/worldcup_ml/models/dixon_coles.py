@@ -100,6 +100,39 @@ class DCParams:
         return lam, mu
 
 
+_IMPORTANCE_BY_TIER = {
+    "world_cup": 1.0,
+    "continental_final": 0.85,
+    "wc_qualifier": 0.60,
+    "continental_qualifier": 0.60,
+    "nations_league": 0.60,
+    "friendly": 0.30,
+    "other": 0.50,
+}
+
+
+def _importance_weight(competition: str) -> float:
+    """Peso por tier de competición. Espejo de `elo._k_factor` pero normalizado a [0,1]."""
+    t = competition.lower()
+    if "world cup" in t and "qualif" in t:
+        return _IMPORTANCE_BY_TIER["wc_qualifier"]
+    if "world cup" in t:
+        return _IMPORTANCE_BY_TIER["world_cup"]
+    if "nations league" in t:
+        return _IMPORTANCE_BY_TIER["nations_league"]
+    if any(c in t for c in (
+        "copa américa", "copa america", "uefa euro", "euro ",
+        "afcon", "africa cup of nations", "asian cup", "gold cup",
+        "ofc nations cup", "concacaf championship",
+    )):
+        if "qualif" in t:
+            return _IMPORTANCE_BY_TIER["continental_qualifier"]
+        return _IMPORTANCE_BY_TIER["continental_final"]
+    if "friendly" in t:
+        return _IMPORTANCE_BY_TIER["friendly"]
+    return _IMPORTANCE_BY_TIER["other"]
+
+
 @dataclass
 class FitConfig:
     half_life_days: float = 365.0    # 1 año
@@ -109,6 +142,7 @@ class FitConfig:
     max_goals: int = 8
     max_iter: int = 300
     verbose: bool = True
+    importance_weighting: bool = False  # pondera por tier de competición; OFF mejora WF
 
 
 def fit(
@@ -157,10 +191,13 @@ def fit(
     a = df["away_goals"].astype(int).to_numpy()
     neutral = df["neutral_venue"].astype(bool).to_numpy()
 
-    # Pesos por recencia
+    # Pesos por recencia + importancia (opcional) por tier de competición.
     age_days = (asof - df["match_date"]).dt.days.to_numpy()
     xi = np.log(2.0) / cfg.half_life_days
     w = np.exp(-xi * age_days)
+    if cfg.importance_weighting:
+        w_imp = df["competition"].map(_importance_weight).to_numpy()
+        w = w * w_imp
 
     # Inicialización: attack ≈ log(gf_team / gf_global), defense ≈ log(ga_team / ga_global).
     # Pondera por recencia para coherencia con la verosimilitud.

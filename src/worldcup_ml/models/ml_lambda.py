@@ -124,13 +124,37 @@ class LambdaModel:
         return self.booster.predict(X[self.feats], num_iteration=self.booster.best_iteration)
 
 
+def _ml_sample_weight(
+    match_dates: pd.Series, competitions: pd.Series, *,
+    asof: pd.Timestamp, half_life_days: float = 365.0,
+    importance_weighting: bool = True,
+) -> np.ndarray:
+    """Peso por fila: exp(-ξ·age) × tier(competition). Espejo del DC."""
+    from .dixon_coles import _importance_weight
+    age_days = (asof - pd.to_datetime(match_dates)).dt.days.to_numpy()
+    xi = np.log(2.0) / half_life_days
+    w = np.exp(-xi * age_days)
+    if importance_weighting:
+        w_imp = competitions.map(_importance_weight).to_numpy()
+        w = w * w_imp
+    return w
+
+
 def fit_lambda_model(
     features: pd.DataFrame,
     *,
     val_fraction: float = 0.1,
     num_boost_round: int = 2000,
+    sample_weighting: bool = True,
+    half_life_days: float = 1010.0,    # Optuna best on 2024 cutoff
+    importance_weighting: bool = False,
+    lgb_params_override: dict | None = None,
 ) -> LambdaModel:
-    """Entrena LightGBM Poisson sobre las filas con goles conocidos."""
+    """Entrena LightGBM Poisson sobre las filas con goles conocidos.
+
+    Si `sample_weighting=True` (default), aplica el mismo esquema de DC: decaimiento
+    exponencial por recencia × peso por tier de competición.
+    """
     df = features.dropna(subset=["home_goals", "away_goals"]).copy()
     exploded = _explode_perspectives(df).dropna(subset=["goals"])
     exploded = exploded.sort_values("match_date").reset_index(drop=True)
@@ -149,26 +173,55 @@ def fit_lambda_model(
         X_train[cat] = X_train[cat].astype("category")
         X_val[cat] = X_val[cat].astype("category")
 
-    log.info("ml_lambda fit: train=%d val=%d", len(X_train), len(X_val))
+    # Sample weights (sólo para training; val queda sin pesar para early stopping limpio).
+    w_train = None
+    if sample_weighting:
+        asof = pd.to_datetime(exploded["match_date"]).max()
+        w_train = _ml_sample_weight(
+            train_df["match_date"], train_df["competition"],
+            asof=asof, half_life_days=half_life_days,
+            importance_weighting=importance_weighting,
+        )
 
-    train_set = lgb.Dataset(X_train, label=y_train, categorical_feature=CATEGORICAL,
-                            free_raw_data=False)
+    log.info("ml_lambda fit: train=%d val=%d weighted=%s",
+             len(X_train), len(X_val), sample_weighting)
+
+    train_set = lgb.Dataset(X_train, label=y_train, weight=w_train,
+                            categorical_feature=CATEGORICAL, free_raw_data=False)
     val_set = lgb.Dataset(X_val, label=y_val, categorical_feature=CATEGORICAL,
                           reference=train_set, free_raw_data=False)
 
+    # Defaults vienen de Optuna (30 trials, asof=2024-01-01, val_poisson=0.6974).
+    # Override con lgb_params_override si se quiere experimentar.
     params = dict(
         objective="poisson",
         metric="poisson",
-        learning_rate=0.03,
-        num_leaves=31,
-        min_data_in_leaf=80,
-        feature_fraction=0.8,
-        bagging_fraction=0.8,
+        learning_rate=0.083,
+        num_leaves=26,
+        min_data_in_leaf=136,
+        feature_fraction=0.69,
+        bagging_fraction=0.96,
         bagging_freq=1,
-        lambda_l1=0.5,
-        lambda_l2=0.5,
+        lambda_l1=1.38,
+        lambda_l2=2.29,
         verbose=-1,
     )
+    if lgb_params_override:
+        # Permite cargar best params de Optuna sin reescribir defaults sensatos.
+        override = dict(lgb_params_override)
+        # `half_life_days` no es param de LightGBM; controla los sample weights.
+        if "half_life_days" in override and w_train is not None:
+            half_life_days_eff = float(override.pop("half_life_days"))
+            asof = pd.to_datetime(exploded["match_date"]).max()
+            w_train = _ml_sample_weight(
+                train_df["match_date"], train_df["competition"],
+                asof=asof, half_life_days=half_life_days_eff,
+                importance_weighting=importance_weighting,
+            )
+            train_set = lgb.Dataset(X_train, label=y_train, weight=w_train,
+                                    categorical_feature=CATEGORICAL, free_raw_data=False)
+        params.update(override)
+        params["verbose"] = -1
 
     booster = lgb.train(
         params,
@@ -199,3 +252,21 @@ def predict_match_lambdas(
     preds = model.predict_goals(X)
     # primera fila = home perspective, segunda = away perspective
     return float(preds[0]), float(preds[1])
+
+
+def predict_lambdas_batch(
+    model: LambdaModel,
+    features: pd.DataFrame,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Batched inference. Devuelve (lam_home, mu_away) como arrays len(features)."""
+    df = features.copy()
+    df["match_date"] = pd.to_datetime(df["match_date"])
+    df["home_goals"] = np.nan
+    df["away_goals"] = np.nan
+    exploded = _explode_perspectives(df)
+    X = exploded[ALL_FEATS].copy()
+    for cat in CATEGORICAL:
+        X[cat] = X[cat].astype("category")
+    preds = model.predict_goals(X)
+    n = len(df)
+    return preds[:n], preds[n : 2 * n]

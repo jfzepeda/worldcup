@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from typing import Deque
 
 import pandas as pd
 
@@ -39,8 +38,8 @@ H2H_WINDOW = 5          # nº de enfrentamientos directos previos a considerar
 class _TeamHistory:
     """Histórico mínimo necesario por equipo para construir features rolling."""
 
-    last_dates: Deque[pd.Timestamp]                  # fechas de los últimos partidos
-    last_results: Deque[tuple[int, int]]             # (gf, ga) últimos N partidos
+    last_dates: deque[pd.Timestamp]                  # fechas de los últimos partidos
+    last_results: deque[tuple[int, int]]             # (gf, ga) últimos N partidos
     last_played: pd.Timestamp | None                 # última fecha jugada (para rest_days)
 
 
@@ -83,7 +82,7 @@ def _rest_days(hist: _TeamHistory, today: pd.Timestamp, default: int = 30) -> in
     return int((today - hist.last_played).days)
 
 
-def _shrunk_h2h(h2h_results: Deque[int], prior: float = 0.5, k: int = 5) -> tuple[float, int]:
+def _shrunk_h2h(h2h_results: deque[int], prior: float = 0.5, k: int = 5) -> tuple[float, int]:
     """Winrate H2H con shrinkage hacia el prior 0.5.
 
     rate = (sum(W) + k*prior) / (n + k)
@@ -118,7 +117,7 @@ def build_features(
     df = df.sort_values("match_date", kind="mergesort").reset_index(drop=True)
 
     hist: dict[str, _TeamHistory] = defaultdict(_new_history)
-    h2h: dict[tuple[str, str], Deque[int]] = defaultdict(lambda: deque(maxlen=H2H_WINDOW))
+    h2h: dict[tuple[str, str], deque[int]] = defaultdict(lambda: deque(maxlen=H2H_WINDOW))
 
     rows = []
     for r in df.itertuples(index=False):

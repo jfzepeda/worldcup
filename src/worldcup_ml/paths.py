@@ -42,6 +42,12 @@ def predictions_dir() -> Path:
     return p
 
 
+def models_dir() -> Path:
+    p = data_dir() / "models"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 def reference_dir() -> Path:
     p = data_dir() / "reference"
     p.mkdir(parents=True, exist_ok=True)

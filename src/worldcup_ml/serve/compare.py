@@ -33,6 +33,7 @@ from ..models.dixon_coles import (
 from ..models.ensemble import blend_lambdas
 from ..models.ml_lambda import LambdaModel, fit_lambda_model, predict_match_lambdas
 from ..paths import features_dir
+from .calibrator_loader import load_calibrators
 from .wc2026_adjust import AdjustCoefs, adjust_lambdas
 
 log = get_logger(__name__)
@@ -215,6 +216,21 @@ def _resolve_wc2026_ctx(
     return None
 
 
+def _apply_calibration(
+    pred: ModelPrediction, cal_key: str, calibrators: dict
+) -> ModelPrediction:
+    """Aplica τ in-place sobre las probs W/D/L. Identity si el modelo no está en el dict."""
+    if not calibrators or cal_key not in calibrators:
+        return pred
+    cal = calibrators[cal_key]
+    raw = np.array([[pred.p_home_win, pred.p_draw, pred.p_away_win]])
+    smoothed = cal.transform(raw)[0]
+    pred.p_home_win = float(smoothed[0])
+    pred.p_draw = float(smoothed[1])
+    pred.p_away_win = float(smoothed[2])
+    return pred
+
+
 def compare_match(
     ctx: ComparisonContext,
     *,
@@ -225,11 +241,12 @@ def compare_match(
     neutral: bool = False,
     is_host_home: bool = False,
     is_host_away: bool = False,
-    ensemble_alpha: float = 0.6,
+    ensemble_alpha: float = 0.5,
     wc2026_adjust: bool = False,
     wc2026_match_date: pd.Timestamp | None = None,
     wc2026_venue_id: str | None = None,
     wc2026_coefs: AdjustCoefs | None = None,
+    calibrate: bool = True,
 ) -> list[ModelPrediction]:
     """Predice un partido con DC, ML→λ, Bayes y un ensemble; devuelve lista ordenada.
 
@@ -299,6 +316,16 @@ def compare_match(
     mu_ens = blend_lambdas(mu_dc, mu_ml, alpha=ensemble_alpha)
     mat_ens = score_matrix(lam_ens, mu_ens, rho)
     ens_pred = _summarize(f"Ensemble (α={ensemble_alpha:.1f} DC)", mat_ens, lam_ens, mu_ens)
+
+    if calibrate:
+        cals = load_calibrators()
+        if cals:
+            _apply_calibration(dc_pred, "dc", cals)
+            _apply_calibration(ml_pred, "ml", cals)
+            if bayes_pred is not None:
+                # Bayes no tiene calibrador propio; usa el de ML (point estimates).
+                _apply_calibration(bayes_pred, "ml", cals)
+            _apply_calibration(ens_pred, "ens", cals)
 
     out = [dc_pred, ml_pred]
     if bayes_pred:

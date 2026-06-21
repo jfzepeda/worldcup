@@ -25,6 +25,7 @@ from ..models.dixon_coles import (
     score_matrix,
     top_scorelines,
 )
+from .calibrator_loader import load_calibrators
 from .wc2026_adjust import AdjustCoefs, adjust_lambdas
 
 log = get_logger(__name__)
@@ -66,6 +67,7 @@ def predict_fixtures(
     asof: pd.Timestamp | None = None,
     wc2026_adjust: bool = False,
     wc2026_coefs: AdjustCoefs | None = None,
+    calibrate: bool = True,
 ) -> list[MatchPrediction]:
     """Entrena DC con todo lo disponible hasta `asof` y predice cada fixture.
 
@@ -105,6 +107,9 @@ def predict_fixtures(
              len(train), len(test), asof.date())
     params = fit(train, asof=asof, config=cfg)
 
+    # `predict_fixtures` usa DC standalone para serve simple; aplica el calibrador dc.
+    dc_calibrator = load_calibrators().get("dc") if calibrate else None
+
     out: list[MatchPrediction] = []
     for r in test.itertuples(index=False):
         lam, mu = params.lambda_mu([r.home_team], [r.away_team], [bool(r.neutral_venue)])
@@ -123,15 +128,22 @@ def predict_fixtures(
         probs = result_probs(mat)
         derived = derived_markets(mat)
         top = top_scorelines(mat, 5)
+
+        p_h, p_d, p_a = probs["home_win"], probs["draw"], probs["away_win"]
+        if dc_calibrator is not None:
+            import numpy as _np
+            sm = dc_calibrator.transform(_np.array([[p_h, p_d, p_a]]))[0]
+            p_h, p_d, p_a = float(sm[0]), float(sm[1]), float(sm[2])
+
         out.append(MatchPrediction(
             match_date=r.match_date,
             competition=r.competition,
             stage=r.stage,
             home_team=r.home_team,
             away_team=r.away_team,
-            p_home_win=probs["home_win"],
-            p_draw=probs["draw"],
-            p_away_win=probs["away_win"],
+            p_home_win=p_h,
+            p_draw=p_d,
+            p_away_win=p_a,
             lam_home=lam_h,
             mu_away=mu_a,
             expected_goals_total=lam_h + mu_a,
@@ -150,11 +162,13 @@ def predictions_to_dataframe(preds: list[MatchPrediction]) -> pd.DataFrame:
     return pd.DataFrame([{**asdict(p), "top5": str(p.top5)} for p in preds])
 
 
-def predict_pending_world_cup(*, wc2026_adjust: bool = False) -> pd.DataFrame:
+def predict_pending_world_cup(
+    *, wc2026_adjust: bool = False, calibrate: bool = True,
+) -> pd.DataFrame:
     """Camino feliz: usa `data/raw/fixtures_pending.csv` y produce predicciones."""
     fx = load_pending_fixtures()
     if fx.empty:
         log.warning("no pending fixtures")
         return pd.DataFrame()
-    preds = predict_fixtures(fx, wc2026_adjust=wc2026_adjust)
+    preds = predict_fixtures(fx, wc2026_adjust=wc2026_adjust, calibrate=calibrate)
     return predictions_to_dataframe(preds)

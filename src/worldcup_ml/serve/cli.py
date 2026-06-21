@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--wc2026-adjust", action="store_true",
                    help="aplica capa post-hoc para fixtures WC2026 cuyo (home,away,date) "
                         "esté en wc2026_fixtures_context.csv")
+    p.add_argument("--no-calibrate", action="store_true",
+                   help="omite temperature scaling persistido en data/models/calibration.json")
     args = p.parse_args(argv)
 
     if args.fixtures:
@@ -60,7 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         print("no fixtures to predict")
         return 0
 
-    preds = predict_fixtures(fx, wc2026_adjust=args.wc2026_adjust)
+    preds = predict_fixtures(fx, wc2026_adjust=args.wc2026_adjust,
+                              calibrate=not args.no_calibrate)
     df = predictions_to_dataframe(preds)
     out_path = args.out or (predictions_dir() / "predictions.parquet")
     df.to_parquet(out_path, index=False)
