@@ -36,6 +36,9 @@ with st.sidebar:
     st.write(f"Fixtures cargados: **{len(ctx.wc_fixtures)}**")
     st.write(f"Sedes: **{len(ctx.wc_venues)}**")
     st.write(f"Squad snapshot: **{len(ctx.wc_squads)}** equipos")
+    from worldcup_ml.serve.calibrator_loader import load_calibrators
+    cals = load_calibrators()
+    st.write(f"Calibradores: **{', '.join(sorted(cals)) if cals else 'ninguno'}**")
     if st.button("🔄 Refit Bayes (limpia cache)"):
         from worldcup_ml.paths import data_dir
         pkl = data_dir() / "models" / "bayes.pkl"

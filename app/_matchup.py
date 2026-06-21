@@ -214,11 +214,15 @@ def render_matchup(ctx: AppContext) -> None:
         st.warning("Elige dos equipos distintos.")
         return
 
-    o1, o2, o3, o4 = st.columns(4)
+    o1, o2, o3, o4, o5 = st.columns(5)
     neutral = o1.checkbox("Cancha neutral", value=False)
     is_host_home = o2.checkbox(f"{home} es anfitrión", value=False)
     is_host_away = o3.checkbox(f"{away} es anfitrión", value=False)
-    alpha = o4.slider("α ensemble (peso DC)", 0.0, 1.0, 0.6, 0.05)
+    alpha = o4.slider("α ensemble (peso DC)", 0.0, 1.0, 0.5, 0.05)
+    calibrate = o5.checkbox(
+        "Calibrar probas", value=True,
+        help="Aplica isotonic calibrator (data/models/calibration.json) a las probas W/D/L.",
+    )
 
     wc_enabled, wc_date, wc_venue, wc_coefs = _wc2026_panel(ctx, home, away)
 
@@ -242,6 +246,7 @@ def render_matchup(ctx: AppContext) -> None:
             wc2026_match_date=wc_date,
             wc2026_venue_id=wc_venue,
             wc2026_coefs=wc_coefs if wc_enabled else None,
+            calibrate=calibrate,
         )
 
     if wc_enabled:

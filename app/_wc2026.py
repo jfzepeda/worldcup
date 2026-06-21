@@ -17,19 +17,20 @@ from _data import AppContext
 _PRIMARY_MODEL_PREFIX = "Ensemble"
 
 
-def _predict_row(cmp_ctx, row: pd.Series, *, adjust: bool, coefs: AdjustCoefs
-                 ) -> dict:
+def _predict_row(cmp_ctx, row: pd.Series, *, adjust: bool, coefs: AdjustCoefs,
+                 calibrate: bool) -> dict:
     preds = compare_match(
         cmp_ctx,
         home=row["home_team"], away=row["away_team"],
         neutral=True,  # WC en sede compartida → tratamos como neutral
         is_host_home=row["home_team"] in {"United States", "Canada", "Mexico"},
         is_host_away=row["away_team"] in {"United States", "Canada", "Mexico"},
-        ensemble_alpha=0.6,
+        ensemble_alpha=0.5,
         wc2026_adjust=adjust,
         wc2026_match_date=pd.Timestamp(row["match_date"]),
         wc2026_venue_id=row.get("venue_id"),
         wc2026_coefs=coefs if adjust else None,
+        calibrate=calibrate,
     )
     p = next((x for x in preds if x.name.startswith(_PRIMARY_MODEL_PREFIX)), preds[-1])
     return {
@@ -49,10 +50,10 @@ def _predict_row(cmp_ctx, row: pd.Series, *, adjust: bool, coefs: AdjustCoefs
 
 @st.cache_data(show_spinner="Prediciendo fixtures…")
 def _predict_fixtures(_cmp_ctx, fixtures: pd.DataFrame, adjust: bool,
-                       coefs_payload: tuple) -> pd.DataFrame:
+                       calibrate: bool, coefs_payload: tuple) -> pd.DataFrame:
     # cmp_ctx no es hasheable → underscore. Las coefs viajan como tupla.
     coefs = AdjustCoefs(*coefs_payload) if adjust else AdjustCoefs()
-    rows = [_predict_row(_cmp_ctx, r, adjust=adjust, coefs=coefs)
+    rows = [_predict_row(_cmp_ctx, r, adjust=adjust, coefs=coefs, calibrate=calibrate)
              for _, r in fixtures.iterrows()]
     return pd.DataFrame(rows)
 
@@ -79,7 +80,7 @@ def render_wc2026(ctx: AppContext) -> None:
     fx = fx.sort_values("match_date").reset_index(drop=True)
 
     # ===== Controles =====
-    c1, c2, c3 = st.columns([1, 1, 2])
+    c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
     with c1:
         date_min = fx["match_date"].min().date()
         date_max = fx["match_date"].max().date()
@@ -95,10 +96,16 @@ def render_wc2026(ctx: AppContext) -> None:
         )
     with c3:
         adjust = st.toggle(
-            "Aplicar ajuste WC2026",
+            "Ajuste WC2026",
             value=True,
             help=("Compara las probabilidades con/sin la capa post-hoc "
                   "(squad · altitud · viaje · descanso)."),
+        )
+    with c4:
+        calibrate = st.toggle(
+            "Calibrar probas",
+            value=True,
+            help="Aplica isotonic calibrator a las probas W/D/L.",
         )
 
     if isinstance(rng, tuple) and len(rng) == 2:
@@ -131,10 +138,15 @@ def render_wc2026(ctx: AppContext) -> None:
     )
 
     cmp_ctx = ctx.to_comparison_context()
-    table = _predict_fixtures(cmp_ctx, fx, adjust, coefs_payload)
+    table = _predict_fixtures(cmp_ctx, fx, adjust, calibrate, coefs_payload)
 
-    st.markdown(f"#### Predicciones — modelo Ensemble (α=0.6) "
-                f"{'· **con ajuste WC2026**' if adjust else '· sin ajuste'}")
+    tags = []
+    if adjust:
+        tags.append("**con ajuste WC2026**")
+    if calibrate:
+        tags.append("**calibrado**")
+    tag_str = " · ".join(tags) if tags else "raw"
+    st.markdown(f"#### Predicciones — modelo Ensemble (α=0.5) · {tag_str}")
     st.dataframe(_style_probs(table), hide_index=True, width='stretch')
 
     st.download_button(
