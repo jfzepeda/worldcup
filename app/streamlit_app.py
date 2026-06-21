@@ -16,6 +16,7 @@ import streamlit as st  # noqa: E402
 from _country import render_country  # noqa: E402
 from _data import load_app_context  # noqa: E402
 from _matchup import render_matchup  # noqa: E402
+from _simulate import render_simulate  # noqa: E402
 from _wc2026 import render_wc2026  # noqa: E402
 
 st.set_page_config(page_title="worldcup-ml", page_icon="⚽", layout="wide")
@@ -47,8 +48,8 @@ with st.sidebar:
         st.cache_resource.clear()
         st.rerun()
 
-tab_stats, tab_sim, tab_wc = st.tabs(
-    ["📊 Stats por país", "🎯 Simulador", "🏆 Mundial 2026"]
+tab_stats, tab_sim, tab_wc, tab_mc = st.tabs(
+    ["📊 Stats por país", "🎯 Simulador", "🏆 Mundial 2026", "🎲 Simulación"]
 )
 with tab_stats:
     render_country(ctx)
@@ -56,3 +57,5 @@ with tab_sim:
     render_matchup(ctx)
 with tab_wc:
     render_wc2026(ctx)
+with tab_mc:
+    render_simulate(ctx)
