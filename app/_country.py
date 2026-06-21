@@ -89,6 +89,17 @@ def render_country(ctx: AppContext) -> None:
         m1.metric("Goles a favor / partido", f"{gh['Goles a favor'].mean():.2f}")
         m2.metric("Goles en contra / partido", f"{gh['Goles en contra'].mean():.2f}")
 
+    # WC2026 squad snapshot (si el equipo está clasificado)
+    sq = ctx.wc_squads[ctx.wc_squads["team"] == team]
+    if not sq.empty:
+        st.markdown("#### 🇲🇽 Snapshot WC2026")
+        r = sq.iloc[0]
+        s1, s2, s3, s4 = st.columns(4)
+        s1.metric("Squad value", f"€{float(r['squad_market_value_eur_m']):,.0f} M")
+        s2.metric("% top-5 league", f"{float(r['pct_top5_league']):.0f} %")
+        s3.metric("Avg caps", f"{float(r['avg_caps']):.0f}")
+        s4.metric("FIFA overall", f"{float(r['fifa_overall_avg']):.1f}")
+
     # H2H
     if opp is not None:
         st.markdown(f"#### Head-to-head: {team} vs {opp}")

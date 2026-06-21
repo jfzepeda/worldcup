@@ -10,6 +10,11 @@ import streamlit as st
 
 from worldcup_ml.features.builder import build_features
 from worldcup_ml.features.elo import compute_elo_snapshots, latest_ratings
+from worldcup_ml.features.wc2026_context import (
+    load_fixtures as _load_wc_fixtures_raw,
+    load_squads as _load_wc_squads_raw,
+    load_venues as _load_wc_venues_raw,
+)
 from worldcup_ml.ingest.results import load_results
 from worldcup_ml.models.bayes import BayesConfig, BayesPosterior, bayes_or_load
 from worldcup_ml.models.dixon_coles import DCParams, FitConfig, fit
@@ -29,12 +34,22 @@ class AppContext:
     bayes: BayesPosterior
     asof: pd.Timestamp
     teams: list[str]
+    wc_venues: pd.DataFrame
+    wc_squads: pd.DataFrame
+    wc_fixtures: pd.DataFrame
 
     def to_comparison_context(self) -> ComparisonContext:
         return ComparisonContext(
             dc_params=self.dc, ml_model=self.ml, bayes_post=self.bayes,
             features=self.features, asof=self.asof,
         )
+
+    def wc_teams(self) -> list[str]:
+        """Equipos clasificados al Mundial 2026 (unión de home/away en fixtures)."""
+        if self.wc_fixtures.empty:
+            return []
+        ts = set(self.wc_fixtures["home_team"]).union(self.wc_fixtures["away_team"])
+        return sorted(ts)
 
 
 @st.cache_resource(show_spinner="Cargando resultados…")
@@ -92,6 +107,11 @@ def _load_bayes(_features: pd.DataFrame, asof: pd.Timestamp) -> BayesPosterior:
                          config=BayesConfig(draws=600, tune=600, chains=2))
 
 
+@st.cache_resource(show_spinner="Cargando referencias WC2026…")
+def _load_wc_reference() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    return _load_wc_venues_raw(), _load_wc_squads_raw(), _load_wc_fixtures_raw()
+
+
 @st.cache_resource(show_spinner="Preparando contexto…")
 def load_app_context() -> AppContext:
     results = _load_results()
@@ -102,10 +122,12 @@ def load_app_context() -> AppContext:
     dc = _load_dc(features, asof)
     ml = _load_ml(features, asof)
     bayes = _load_bayes(features, asof)
+    wc_venues, wc_squads, wc_fixtures = _load_wc_reference()
 
     teams = sorted(set(dc.teams) & set(latest_elo["team"]))
     return AppContext(
         results=results, features=features,
         elo_snapshots=elo_snaps, latest_elo=latest_elo,
         dc=dc, ml=ml, bayes=bayes, asof=asof, teams=teams,
+        wc_venues=wc_venues, wc_squads=wc_squads, wc_fixtures=wc_fixtures,
     )

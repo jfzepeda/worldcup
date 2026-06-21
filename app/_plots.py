@@ -74,6 +74,33 @@ def plot_bayes_ci(lam_ci: tuple[float, float], lam_mean: float,
     return fig
 
 
+def plot_wc2026_components(components: dict[str, float],
+                            log_delta_home: float, log_delta_away: float,
+                            home: str, away: str) -> go.Figure:
+    """Bar chart firmado de los componentes del ajuste WC2026 en log-λ."""
+    if not components:
+        fig = go.Figure()
+        fig.update_layout(title="Sin componentes aplicados",
+                          height=260, margin={"l": 20, "r": 20, "t": 60, "b": 20})
+        return fig
+    labels = list(components.keys())
+    values = [components[k] for k in labels]
+    colors = ["#2ca02c" if v > 0 else "#d62728" for v in values]
+    fig = go.Figure(go.Bar(
+        x=values, y=labels, orientation="h", marker={"color": colors},
+        text=[f"{v:+.3f}" for v in values], textposition="outside",
+    ))
+    fig.add_vline(x=0.0, line_color="gray", line_width=1)
+    fig.update_layout(
+        title=(f"Componentes WC2026 en log-λ  ·  "
+               f"Δlog(λ_{home})={log_delta_home:+.3f}  ·  "
+               f"Δlog(μ_{away})={log_delta_away:+.3f}"),
+        xaxis_title="contribución (log-λ)", yaxis_title="",
+        height=320, margin={"l": 100, "r": 20, "t": 70, "b": 20},
+    )
+    return fig
+
+
 def plot_goals_hist(df: pd.DataFrame, team: str) -> go.Figure:
     long = df.melt(var_name="Tipo", value_name="Goles")
     fig = px.histogram(long, x="Goles", color="Tipo", barmode="group",
