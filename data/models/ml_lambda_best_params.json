@@ -1,0 +1,16 @@
+{
+  "val_poisson": 0.6974007003054451,
+  "params": {
+    "learning_rate": 0.08319223168442319,
+    "num_leaves": 26,
+    "min_data_in_leaf": 136,
+    "feature_fraction": 0.6861299092494643,
+    "bagging_fraction": 0.9571534880904231,
+    "lambda_l1": 1.3821438304448064,
+    "lambda_l2": 2.286476825117389,
+    "half_life_days": 1010
+  },
+  "best_iter": 157,
+  "asof": "2024-01-01",
+  "n_trials": 30
+}

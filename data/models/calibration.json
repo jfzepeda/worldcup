@@ -1,0 +1,20 @@
+{
+  "asof": "2024-01-01",
+  "n_cal": 1229,
+  "alpha_dc": 0.5,
+  "rho_dc": -0.027350788640265605,
+  "calibrators": {
+    "dc": {
+      "temperature": 1.2232300503484703,
+      "method": "temperature_scaling"
+    },
+    "ml": {
+      "temperature": 1.0958787647979493,
+      "method": "temperature_scaling"
+    },
+    "ens": {
+      "temperature": 1.0758615440461485,
+      "method": "temperature_scaling"
+    }
+  }
+}
