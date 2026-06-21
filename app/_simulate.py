@@ -55,12 +55,15 @@ def _favorite_for_slot(slot: str, sim: pd.DataFrame,
                         r16_winner: dict[int, tuple[str, float]],
                         qf_winner: dict[int, tuple[str, float]],
                         sf_winner: dict[int, tuple[str, float]],
+                        exclude: set[str] | None = None,
                         ) -> tuple[str, float]:
-    """(team, prob) más probable de ocupar `slot`. Inferido de los aggregates del sim."""
+    """(team, prob) más probable de ocupar `slot`. Si `exclude` se pasa, omite
+    a esos equipos (greedy assignment para evitar duplicados en R32)."""
+    exclude = exclude or set()
     m = _RE_GROUP_WINNER.match(slot)
     if m:
         g = m.group(1)
-        sub = sim[sim["group"] == g]
+        sub = sim[(sim["group"] == g) & (~sim["team"].isin(exclude))]
         if sub.empty:
             return ("?", 0.0)
         top = sub.sort_values("P_1st", ascending=False).iloc[0]
@@ -68,7 +71,8 @@ def _favorite_for_slot(slot: str, sim: pd.DataFrame,
     m = _RE_GROUP_RUNNER.match(slot)
     if m:
         g = m.group(1)
-        sub = sim[sim["group"] == g].assign(p2=lambda d: d["P_top2"] - d["P_1st"])
+        sub = (sim[(sim["group"] == g) & (~sim["team"].isin(exclude))]
+                  .assign(p2=lambda d: d["P_top2"] - d["P_1st"]))
         if sub.empty:
             return ("?", 0.0)
         top = sub.sort_values("p2", ascending=False).iloc[0]
@@ -76,8 +80,8 @@ def _favorite_for_slot(slot: str, sim: pd.DataFrame,
     m = _RE_BEST_THIRD.match(slot)
     if m:
         allowed = set(m.group(1).split("/"))
-        sub = sim[sim["group"].isin(allowed)].assign(
-            p3=lambda d: (d["P_advance"] - d["P_top2"]).clip(lower=0))
+        sub = (sim[(sim["group"].isin(allowed)) & (~sim["team"].isin(exclude))]
+                  .assign(p3=lambda d: (d["P_advance"] - d["P_top2"]).clip(lower=0)))
         if sub.empty:
             return ("?", 0.0)
         top = sub.sort_values("p3", ascending=False).iloc[0]
@@ -97,11 +101,12 @@ def _favorite_for_slot(slot: str, sim: pd.DataFrame,
     return (slot, 1.0)
 
 
-def _resolve_bracket(ko_fx: pd.DataFrame, sim: pd.DataFrame) -> list[dict]:
-    """Para cada KO match en orden, calcula los dos slot-favorites y el winner-favorite.
+def _resolve_bracket(ko_fx: pd.DataFrame, sim: pd.DataFrame
+                      ) -> tuple[list[dict], dict[int, tuple[int, int]]]:
+    """Resuelve cada KO match a (home_fav, away_fav, winner_fav) y construye
+    el árbol parent→(child_home, child_away) en `match_num` space.
 
-    El winner-favorite se elige usando la probabilidad agregada del equipo de
-    avanzar a la siguiente ronda (P_R16 para R32, P_QF para R16, etc.).
+    Devuelve `(matches, children_of_parent)`.
     """
     ko = ko_fx.sort_values("match_date").reset_index(drop=True)
     sim_idx = sim.set_index("team")
@@ -111,10 +116,21 @@ def _resolve_bracket(ko_fx: pd.DataFrame, sim: pd.DataFrame) -> list[dict]:
     qf_winner: dict[int, tuple[str, float]] = {}
     sf_winner: dict[int, tuple[str, float]] = {}
 
-    rounds = ["R32", "R16", "QF", "SF", "Final"]
-    # convencion: i in [0,16) R32 → match_num=73+i ; [16,24) R16 89-96 ; [24,28) QF 97-100 ; [28,30) SF 101-102 ; 30 final
+    children: dict[int, list[int]] = {}  # parent_num → [home_child_num, away_child_num]
     matches = []
+    used_r32_teams: set[str] = set()  # evita duplicar equipos en slots R32
+
+    def _child_num(slot: str) -> int | None:
+        for pat in (_RE_R32_WINNER, _RE_R16_WINNER, _RE_QF_WINNER, _RE_SF_WINNER):
+            mm = pat.match(slot)
+            if mm:
+                return int(mm.group(1))
+        return None
+
     for i, row in ko.iterrows():
+        # El 3rd-place playoff usa "Loser SF Match X" en sus slots → lo separamos.
+        is_third = ("Loser" in str(row["home_team"])
+                    or "Loser" in str(row["away_team"]))
         if i < 16:
             rnd, match_num, prog_col = "R32", 73 + i, "P_R16"
         elif i < 24:
@@ -123,16 +139,29 @@ def _resolve_bracket(ko_fx: pd.DataFrame, sim: pd.DataFrame) -> list[dict]:
             rnd, match_num, prog_col = "QF", 97 + (i - 24), "P_SF"
         elif i < 30:
             rnd, match_num, prog_col = "SF", 101 + (i - 28), "P_Final"
+        elif is_third:
+            rnd, match_num, prog_col = "Third", 999, "P_SF"
         else:
             rnd, match_num, prog_col = "Final", 103, "P_Champion"
 
+        # En R32 los slots vienen de los grupos: aplicamos greedy para no
+        # repetir el mismo equipo en múltiples slots (especialmente "3rd of X/Y/Z").
+        excl = used_r32_teams if rnd == "R32" else None
         home_fav = _favorite_for_slot(row["home_team"], sim, r32_winner,
-                                       r16_winner, qf_winner, sf_winner)
+                                       r16_winner, qf_winner, sf_winner,
+                                       exclude=excl)
+        if rnd == "R32" and home_fav[0] != "?":
+            used_r32_teams.add(home_fav[0])
         away_fav = _favorite_for_slot(row["away_team"], sim, r32_winner,
-                                       r16_winner, qf_winner, sf_winner)
+                                       r16_winner, qf_winner, sf_winner,
+                                       exclude=used_r32_teams if rnd == "R32" else None)
+        if rnd == "R32" and away_fav[0] != "?":
+            used_r32_teams.add(away_fav[0])
 
-        # Ganador del partido = el de los dos con mayor probabilidad agregada de
-        # llegar a la siguiente ronda (proxy: usa progress_col del sim).
+        ch_h, ch_a = _child_num(row["home_team"]), _child_num(row["away_team"])
+        if ch_h is not None and ch_a is not None:
+            children[match_num] = [ch_h, ch_a]
+
         def _prog(team: str) -> float:
             if team in sim_idx.index and prog_col in sim_idx.columns:
                 return float(sim_idx.at[team, prog_col])
@@ -158,17 +187,16 @@ def _resolve_bracket(ko_fx: pd.DataFrame, sim: pd.DataFrame) -> list[dict]:
             sf_winner[match_num] = winner
 
         matches.append({
-            "round": rnd,
-            "match_num": match_num,
+            "round": rnd, "match_num": match_num,
             "date": pd.Timestamp(row["match_date"]).date(),
             "venue": row.get("venue_id", ""),
-            "home_slot": row["home_team"],
-            "away_slot": row["away_team"],
+            "home_slot": row["home_team"], "away_slot": row["away_team"],
             "home_fav": home_fav[0], "home_fav_p": home_fav[1],
             "away_fav": away_fav[0], "away_fav_p": away_fav[1],
             "winner": winner[0], "winner_p": winner[1],
+            "home_child": ch_h, "away_child": ch_a,
         })
-    return matches
+    return matches, children
 
 
 # ---------------------------------------------------------------------------
@@ -204,68 +232,273 @@ def _funnel_chart(sim: pd.DataFrame, top_n: int = 16) -> go.Figure:
     return fig
 
 
-def _bracket_figure(matches: list[dict]) -> go.Figure:
-    """Renderiza un bracket horizontal con 5 columnas (R32 → Final)."""
-    cols_by_round = {"R32": 0, "R16": 1, "QF": 2, "SF": 3, "Final": 4}
-    counts = {"R32": 16, "R16": 8, "QF": 4, "SF": 2, "Final": 1}
+# ---------- Bracket: layout + render ---------------------------------------
+
+# Colores (palette balanceada, no estridente)
+_BRACKET_PALETTE = {
+    "bg":            "#0e1117",  # fondo plotly oscuro (matchea Streamlit dark)
+    "card_bg":       "#1c2330",
+    "card_border":   "#2a3142",
+    "winner_fill":   "#2563eb",  # azul vivo
+    "winner_fill2":  "#1d4ed8",  # gradiente fin (no se ve, plotly no soporta — usado para hover)
+    "winner_text":   "#ffffff",
+    "loser_fill":    "#161b26",
+    "loser_text":    "#6b7280",
+    "neutral_text":  "#e5e7eb",
+    "prob_text":     "#9ca3af",
+    "meta_text":     "#4b5563",
+    "connector":     "#3a4256",
+    "header_bg":     "#1f2937",
+    "header_text":   "#cbd5e1",
+    "trophy":        "#f59e0b",
+}
+
+
+def _rounded_rect_path(x0: float, y0: float, x1: float, y1: float, r: float) -> str:
+    """SVG path para un rectángulo con esquinas redondeadas (radio `r`)."""
+    return (
+        f"M {x0 + r},{y0} L {x1 - r},{y0} Q {x1},{y0} {x1},{y0 + r} "
+        f"L {x1},{y1 - r} Q {x1},{y1} {x1 - r},{y1} "
+        f"L {x0 + r},{y1} Q {x0},{y1} {x0},{y1 - r} "
+        f"L {x0},{y0 + r} Q {x0},{y0} {x0 + r},{y0} Z"
+    )
+
+
+def _half_rounded_top(x0: float, y0: float, x1: float, y1: float, r: float) -> str:
+    """Mitad superior con esquinas redondeadas arriba (la base queda recta)."""
+    return (
+        f"M {x0 + r},{y0} L {x1 - r},{y0} Q {x1},{y0} {x1},{y0 + r} "
+        f"L {x1},{y1} L {x0},{y1} L {x0},{y0 + r} Q {x0},{y0} {x0 + r},{y0} Z"
+    )
+
+
+def _half_rounded_bottom(x0: float, y0: float, x1: float, y1: float, r: float) -> str:
+    """Mitad inferior: base redondeada, top recto."""
+    return (
+        f"M {x0},{y0} L {x1},{y0} L {x1},{y1 - r} Q {x1},{y1} {x1 - r},{y1} "
+        f"L {x0 + r},{y1} Q {x0},{y1} {x0},{y1 - r} L {x0},{y0} Z"
+    )
+
+
+def _compute_bracket_layout(
+    matches: list[dict], children: dict[int, list[int]],
+) -> dict[int, tuple[float, float]]:
+    """Asigna (x, y) a cada match_num.
+
+    Recorrido in-order desde el Final → R32 leaves obtiene el orden vertical
+    correcto (los pairs que alimentan a un mismo padre quedan adyacentes,
+    los conectores no se cruzan).
+    """
+    by_num = {m["match_num"]: m for m in matches}
+    final_num = next((m["match_num"] for m in matches if m["round"] == "Final"), None)
+    if final_num is None:
+        return {}
+
+    rounds_order = ["R32", "R16", "QF", "SF", "Final"]
+    x_of_round = {r: i for i, r in enumerate(rounds_order)}
+
+    # In-order DFS para obtener leaves (R32) en orden visual.
+    leaves: list[int] = []
+
+    def _dfs(num: int) -> None:
+        kids = children.get(num)
+        if not kids:
+            leaves.append(num)
+            return
+        _dfs(kids[0])
+        _dfs(kids[1])
+
+    _dfs(final_num)
+
+    # Y de cada leaf: equiespaciados, top→bottom
+    leaf_y: dict[int, float] = {}
+    n_leaves = len(leaves)
+    spacing = 1.0  # unidad por slot
+    for idx, leaf in enumerate(leaves):
+        leaf_y[leaf] = (n_leaves - 1 - idx) * spacing  # invierte: top = primer leaf
+
+    # Y de cada internal = midpoint de sus hijos
+    y_of: dict[int, float] = dict(leaf_y)
+
+    def _y(num: int) -> float:
+        if num in y_of:
+            return y_of[num]
+        kids = children.get(num, [])
+        ys = [_y(k) for k in kids]
+        y_of[num] = sum(ys) / len(ys) if ys else 0.0
+        return y_of[num]
+
+    for m in matches:
+        _y(m["match_num"])
+
+    layout: dict[int, tuple[float, float]] = {}
+    for m in matches:
+        x = x_of_round.get(m["round"], 0)
+        layout[m["match_num"]] = (float(x), float(y_of[m["match_num"]]))
+    return layout
+
+
+def _bracket_figure(matches: list[dict],
+                     children: dict[int, list[int]]) -> go.Figure:
+    """Bracket horizontal con cards redondeados, conectores L-shape y orden de
+    árbol (los hijos quedan agrupados visualmente con su padre)."""
+    if not matches:
+        return go.Figure()
+
+    # Excluye el 3rd-place playoff del bracket principal.
+    matches = [m for m in matches if m["round"] != "Third"]
+
+    layout = _compute_bracket_layout(matches, children)
+    if not layout:
+        return go.Figure()
+
+    pal = _BRACKET_PALETTE
+    by_num = {m["match_num"]: m for m in matches}
+
+    # Geometría del card en unidades del axis (1 unidad y ≈ 1 slot)
+    card_w = 0.78          # ancho del card (sobre 1.0 de gap)
+    card_h_half = 0.42     # altura de CADA mitad (home/away) en unidades y
+    corner_r = 0.10        # radio en y; al ser axis cuadrado se ve OK
 
     fig = go.Figure()
-    box_h = 56
-    box_w = 1.0
-    col_gap = 0.45
-    round_x_centers = {r: i * (box_w + col_gap) for r, i in cols_by_round.items()}
 
-    # Y-spacing: cada ronda divide el alto total uniformemente.
-    total_h = counts["R32"] * box_h * 1.15
-    for rnd, n in counts.items():
-        ys = []
-        for k in range(n):
-            ys.append(total_h - (k + 0.5) * (total_h / n))
-        # Asigna a los matches de ese round
-        rnd_matches = [m for m in matches if m["round"] == rnd]
-        for y, m in zip(ys, rnd_matches):
-            x = round_x_centers[rnd]
-            color_home = "#1f77b4" if m["winner"] == m["home_fav"] else "#cccccc"
-            color_away = "#1f77b4" if m["winner"] == m["away_fav"] else "#cccccc"
-            # Recuadro home
-            fig.add_shape(type="rect", x0=x - box_w / 2, x1=x + box_w / 2,
-                          y0=y + 8, y1=y + 32,
-                          line={"color": color_home, "width": 2},
-                          fillcolor="rgba(31,119,180,0.10)"
-                          if m["winner"] == m["home_fav"] else "rgba(0,0,0,0.02)")
-            fig.add_annotation(x=x, y=y + 20, xref="x", yref="y",
-                                text=f"<b>{m['home_fav']}</b>"
-                                     f"  <span style='color:#888'>"
-                                     f"{m['home_fav_p']:.0%}</span>",
-                                showarrow=False, font={"size": 11})
-            # Recuadro away
-            fig.add_shape(type="rect", x0=x - box_w / 2, x1=x + box_w / 2,
-                          y0=y - 32, y1=y - 8,
-                          line={"color": color_away, "width": 2},
-                          fillcolor="rgba(31,119,180,0.10)"
-                          if m["winner"] == m["away_fav"] else "rgba(0,0,0,0.02)")
-            fig.add_annotation(x=x, y=y - 20, xref="x", yref="y",
-                                text=f"<b>{m['away_fav']}</b>"
-                                     f"  <span style='color:#888'>"
-                                     f"{m['away_fav_p']:.0%}</span>",
-                                showarrow=False, font={"size": 11})
-            fig.add_annotation(x=x, y=y - 38, xref="x", yref="y",
-                                text=f"<span style='color:#999;font-size:9px'>"
-                                     f"#{m['match_num']} · {m['date']}</span>",
-                                showarrow=False)
+    # ---- Conectores L-shape (van detrás de las cards) ----
+    for parent_num, kids in children.items():
+        if parent_num not in layout:
+            continue
+        px, py = layout[parent_num]
+        parent_left_x = px - card_w / 2
+        for k in kids:
+            if k not in layout:
+                continue
+            kx, ky = layout[k]
+            child_right_x = kx + card_w / 2
+            mid_x = (child_right_x + parent_left_x) / 2
+            # Path L: child_right → mid_x (horiz) → mid_x at py (vert) → parent_left (horiz)
+            fig.add_shape(
+                type="path",
+                path=(f"M {child_right_x},{ky} "
+                      f"L {mid_x},{ky} "
+                      f"L {mid_x},{py} "
+                      f"L {parent_left_x},{py}"),
+                line={"color": pal["connector"], "width": 1.6},
+                layer="below",
+            )
 
-    fig.update_xaxes(visible=False, range=[-0.7, len(cols_by_round) * (box_w + col_gap)])
-    fig.update_yaxes(visible=False, range=[-20, total_h + 20])
+    # ---- Cards ----
+    for m in matches:
+        num = m["match_num"]
+        x, y = layout[num]
+        home_winner = (m["winner"] == m["home_fav"] and m["home_fav"] != "?")
+        away_winner = (m["winner"] == m["away_fav"] and m["away_fav"] != "?")
+        is_final = (m["round"] == "Final")
+
+        x0, x1 = x - card_w / 2, x + card_w / 2
+        y_top0, y_top1 = y, y + card_h_half          # home stripe
+        y_bot0, y_bot1 = y - card_h_half, y          # away stripe
+
+        # Top half (home)
+        fig.add_shape(
+            type="path",
+            path=_half_rounded_top(x0, y_top0, x1, y_top1, corner_r),
+            line={"color": pal["card_border"], "width": 0},
+            fillcolor=pal["winner_fill"] if home_winner else pal["loser_fill"],
+        )
+        # Bottom half (away)
+        fig.add_shape(
+            type="path",
+            path=_half_rounded_bottom(x0, y_bot0, x1, y_bot1, corner_r),
+            line={"color": pal["card_border"], "width": 0},
+            fillcolor=pal["winner_fill"] if away_winner else pal["loser_fill"],
+        )
+        # Separador fino
+        fig.add_shape(
+            type="line", x0=x0 + 0.04, x1=x1 - 0.04, y0=y, y1=y,
+            line={"color": pal["card_border"], "width": 1},
+        )
+        # Borde general (rectángulo redondo completo, sin fill)
+        fig.add_shape(
+            type="path",
+            path=_rounded_rect_path(x0, y_bot0, x1, y_top1, corner_r),
+            line={"color": pal["card_border"], "width": 1.2},
+            fillcolor="rgba(0,0,0,0)",
+        )
+
+        # Textos: nombre del equipo + probabilidad
+        home_text_color = pal["winner_text"] if home_winner else pal["loser_text"]
+        away_text_color = pal["winner_text"] if away_winner else pal["loser_text"]
+
+        def _fmt_team(name: str, prob: float, color: str) -> str:
+            short = name if len(name) <= 18 else name[:17] + "…"
+            return (f"<span style='color:{color}'><b>{short}</b></span>  "
+                    f"<span style='color:{pal['prob_text']};font-size:10px'>"
+                    f"{prob*100:.0f}%</span>")
+
+        fig.add_annotation(
+            x=x, y=y + card_h_half / 2, xref="x", yref="y",
+            text=_fmt_team(m["home_fav"], m["home_fav_p"], home_text_color),
+            showarrow=False, font={"size": 12 if not is_final else 13},
+        )
+        fig.add_annotation(
+            x=x, y=y - card_h_half / 2, xref="x", yref="y",
+            text=_fmt_team(m["away_fav"], m["away_fav_p"], away_text_color),
+            showarrow=False, font={"size": 12 if not is_final else 13},
+        )
+        # Meta: fecha + match num (debajo del card, muy sutil)
+        fig.add_annotation(
+            x=x, y=y_bot0 - 0.10, xref="x", yref="y",
+            text=(f"<span style='color:{pal['meta_text']};font-size:9px'>"
+                  f"#{num} · {m['date']}</span>"),
+            showarrow=False,
+        )
+
+    # ---- Trofeo en el champion ----
+    final_match = next((m for m in matches if m["round"] == "Final"), None)
+    if final_match and final_match["winner"] not in (None, "?"):
+        x, y = layout[final_match["match_num"]]
+        fig.add_annotation(
+            x=x + card_w / 2 + 0.55, y=y, xref="x", yref="y",
+            text=(f"<span style='font-size:32px'>🏆</span><br>"
+                  f"<span style='color:{pal['trophy']};font-size:13px'>"
+                  f"<b>{final_match['winner']}</b></span><br>"
+                  f"<span style='color:{pal['prob_text']};font-size:11px'>"
+                  f"{final_match['winner_p']*100:.1f}% P_Champion</span>"),
+            showarrow=False, align="center",
+        )
+
+    # ---- Headers de ronda ----
+    n_leaves = sum(1 for m in matches if m["round"] == "R32")
+    y_top = max(y for _, y in layout.values()) + card_h_half + 0.5
+    for rnd in ("R32", "R16", "QF", "SF", "Final"):
+        rnd_match = next((mm for mm in matches if mm["round"] == rnd), None)
+        if rnd_match is None:
+            continue
+        rx, _ = layout[rnd_match["match_num"]]
+        fig.add_shape(
+            type="path",
+            path=_rounded_rect_path(rx - 0.32, y_top - 0.18,
+                                     rx + 0.32, y_top + 0.18, 0.10),
+            line={"color": pal["card_border"], "width": 0},
+            fillcolor=pal["header_bg"],
+        )
+        fig.add_annotation(
+            x=rx, y=y_top, xref="x", yref="y",
+            text=f"<span style='color:{pal['header_text']}'><b>{rnd}</b></span>",
+            showarrow=False, font={"size": 12},
+        )
+
+    # ---- Layout final ----
+    y_min = min(y for _, y in layout.values()) - card_h_half - 0.4
+    y_max = y_top + 0.6
+    x_max = max(x for x, _ in layout.values()) + 1.6  # espacio extra para el trofeo
+    fig.update_xaxes(visible=False, range=[-0.6, x_max])
+    fig.update_yaxes(visible=False, range=[y_min, y_max], scaleanchor=None)
     fig.update_layout(
-        height=900, margin={"l": 10, "r": 10, "t": 80, "b": 10},
-        title="Bracket schematic · ocupante más probable por slot (color = ganador esperado)",
-        plot_bgcolor="white", showlegend=False,
+        height=max(560, int(n_leaves * 42)),
+        margin={"l": 10, "r": 10, "t": 30, "b": 10},
+        plot_bgcolor=pal["bg"], paper_bgcolor=pal["bg"],
+        showlegend=False,
     )
-    # Headers
-    for rnd, x in round_x_centers.items():
-        fig.add_annotation(x=x, y=total_h + 12, xref="x", yref="y",
-                            text=f"<b>{rnd}</b>", showarrow=False,
-                            font={"size": 14, "color": "#333"})
     return fig
 
 
@@ -338,8 +571,8 @@ def render_simulate(ctx: AppContext) -> None:
             ko_fx["home_team"].str.contains(pattern, case=False, na=False)
             | ko_fx["away_team"].str.contains(pattern, case=False, na=False)
         ]
-        bracket = _resolve_bracket(ko_fx, sim)
-        st.plotly_chart(_bracket_figure(bracket), width='stretch')
+        bracket, children = _resolve_bracket(ko_fx, sim)
+        st.plotly_chart(_bracket_figure(bracket, children), width='stretch')
 
         # Final detail
         final = next((m for m in bracket if m["round"] == "Final"), None)
